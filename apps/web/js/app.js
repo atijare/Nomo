@@ -1,4 +1,3 @@
-
 const R=[
 ["Nonna Fornace","Italian","Downtown","$$",4.7,"🍕",[["Margherita Pizza",14],["Cacio e Pepe",16],["Tiramisu",8]]],
 ["Tiffin Trails","Indian","Glenwood South","$$",4.8,"🍛",[["Butter Chicken Thali",15],["Masala Dosa",11],["Mango Lassi",5]]],
@@ -425,7 +424,8 @@ function setupCityPicker(){
  document.addEventListener("click",e=>{if(!picker.contains(e.target))close(false)});
  render();
 }
-function explore(){const cs=["All",...new Set(R.map(r=>r.c))],q=$("q").value.toLowerCase(),seen=new Set((U()?.st||[]).map(s=>s.id));
+function explore(){
+ const cs=["All",...new Set(R.map(r=>r.c))],q=$("q").value.toLowerCase(),seen=new Set((U()?.st||[]).map(s=>s.id));
  setupCityPicker();
  if($("city-options")){
   const label=$("city-label"),idx=["All","Raleigh","Durham","Charlotte","Cary","Chapel Hill"].indexOf(city);
@@ -434,12 +434,34 @@ function explore(){const cs=["All",...new Set(R.map(r=>r.c))],q=$("q").value.toL
   $("city-options").querySelectorAll("[data-city] i").forEach((icon,i)=>{icon.textContent=i===idx?"✓":""});
  }
  $("chips").innerHTML=cs.map(c=>`<button class="chip ${c===cuisine?"on":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
-const f=R.filter(r=>(city==="All"||r.city===city)&&(cuisine==="All"||r.c===cuisine)&&(r.n+r.c+r.a+r.city+r.m.map(m=>m[0]).join()).toLowerCase().includes(q));
-$("rg").innerHTML=f.length?f.map(r=>`<button class="card rest" data-id="${r.id}"><div class="rest-cover"><img class="restaurant-thumb" src="${imageUrl(r.scene.photo,960)}" alt="" loading="lazy"><span class="rest-location">${esc(r.city)}, NC</span><span class="rest-cover-shade"></span><span class="rest-cuisine">${esc(r.c)}</span></div><div class="rest-details"><h3>${esc(r.n)}</h3><p class="rest-meta">${esc(r.a)} · ${r.p} · ★ ${r.s}</p>${seen.has(r.id)?'<span class="tag g">Visited</span>':""}<p class="menu-link">Explore menu <span aria-hidden="true">→</span></p></div></button>`).join(""):'<p class="sub">Nothing matches yet. Try another city, cuisine or search.</p>';
+ const f=R.filter(r=>(city==="All"||r.city===city)&&(cuisine==="All"||r.c===cuisine)&&(r.n+r.c+r.a+r.city+r.m.map(m=>m[0]).join()).toLowerCase().includes(q));
+ const savedStore=getUserSavedData(),savedSet=new Set(savedStore?.ids||[]);
+ const savedSummaryEl=$("saved-summary-bar");
+ if(savedSummaryEl){
+  if(U()){
+   const colCount=savedStore?.collections?.length||0;
+   savedSummaryEl.innerHTML=`<div class="saved-strip"><div class="saved-strip-copy"><b>${savedSet.size}</b> saved restaurant${savedSet.size===1?"":"s"} · <b>${colCount}</b> collection${colCount===1?"":"s"}</div><div class="saved-strip-actions"><button class="chip ${savedCollectionFilter==="SAVED_ONLY"?"on":""}" type="button" id="explore-saved-filter">${savedCollectionFilter==="SAVED_ONLY"?"Showing saved only":"Saved only"}</button><a class="saved-strip-link" href="profile.html#saved-restaurants-section">Manage lists & collections →</a></div></div>`;
+   $("explore-saved-filter").onclick=()=>{savedCollectionFilter=savedCollectionFilter==="SAVED_ONLY"?"All":"SAVED_ONLY";explore()};
+  }else{
+   savedSummaryEl.innerHTML=`<div class="saved-strip"><div class="saved-strip-copy">Sign in to bookmark restaurants and build personal collections.</div><button class="chip" type="button" id="explore-saved-signin">Sign in</button></div>`;
+   $("explore-saved-signin").onclick=()=>auth("in","c");
+  }
+ }
+ const listItems=savedCollectionFilter==="SAVED_ONLY"?f.filter(r=>savedSet.has(r.id)):f;
+ $("rg").innerHTML=listItems.length?listItems.map(r=>{const isSaved=savedSet.has(r.id);const rCols=(savedStore?.collections||[]).filter(c=>c.restaurantIds.includes(r.id));return`<article class="card rest" data-id="${r.id}"><div class="rest-cover"><img class="restaurant-thumb" src="${imageUrl(r.scene.photo,960)}" alt="" loading="lazy"><span class="rest-location">${esc(r.city)}, NC</span><span class="rest-cover-shade"></span><span class="rest-cuisine">${esc(r.c)}</span><button class="rest-save-btn ${isSaved?"saved":""}" type="button" data-save-id="${r.id}" aria-pressed="${isSaved}" aria-label="${isSaved?`Unsave ${esc(r.n)}`:`Save ${esc(r.n)}`}">${isSaved?"♥ Saved":"♡ Save"}</button></div><div class="rest-details"><h3>${esc(r.n)}</h3><p class="rest-meta">${esc(r.a)} · ${r.p} · ★ ${r.s}</p><div class="rest-badges">${seen.has(r.id)?'<span class="tag g">Visited</span>':""}${rCols.slice(0,2).map(c=>`<span class="saved-col-tag">${esc(c.name)}</span>`).join("")}</div><div class="rest-card-footer"><a class="menu-link" href="menu.html?id=${r.id}">Explore menu <span aria-hidden="true">→</span></a>${isSaved?`<button class="rest-col-trigger" type="button" data-card-col="${r.id}">Collections (${rCols.length})</button>`:""}</div></div></article>`}).join(""):'<p class="sub">Nothing matches yet. Try another city, cuisine or search.</p>';
  $("rg").querySelectorAll(".restaurant-thumb").forEach(img=>img.addEventListener("error",()=>img.closest(".rest-cover").classList.add("image-missing"),{once:true}));
-$("chips").onclick=e=>{const b=e.target.closest("[data-c]");if(b){cuisine=b.dataset.c;explore()}};
-$("q").oninput=explore;
-$("rg").onclick=e=>{const b=e.target.closest(".rest");if(b)location.href="menu.html?id="+b.dataset.id};
+ $("chips").onclick=e=>{const b=e.target.closest("[data-c]");if(b){cuisine=b.dataset.c;explore()}};
+ $("q").oninput=explore;
+ $("rg").onclick=e=>{
+  const saveBtn=e.target.closest("[data-save-id]");
+  if(saveBtn){e.preventDefault();e.stopPropagation();toggleSaveRestaurant(+saveBtn.dataset.saveId);return}
+  const colBtn=e.target.closest("[data-card-col]");
+  if(colBtn){e.preventDefault();e.stopPropagation();openCollectionMembershipDialog(+colBtn.dataset.cardCol);return}
+  const link=e.target.closest(".rest-details a");
+  if(link)return;
+  const card=e.target.closest(".rest");
+  if(card)location.href="menu.html?id="+card.dataset.id;
+ };
 }
 
 /* menu page: opens as its own page with a theme per restaurant */
@@ -456,7 +478,7 @@ function menuPage(){const id=+new URLSearchParams(location.search).get("id"),r=R
   <span class="scene-pan-hint" aria-hidden="true"><span>↔</span> HOVER TO EXPLORE</span>
   <div class="restaurant-hero-copy"><a class="hero-back" href="explore.html">← All restaurants</a><span class="restaurant-type">${esc(scene.type)}</span><h1>${esc(r.n)}</h1><p class="restaurant-story">${esc(scene.headline)}</p><p class="restaurant-intro">${esc(scene.story)}</p>
    <div class="mm"><span>${esc(AD[id]||r.a)}, ${AD[id]?`${esc(r.a)}, `:""}${esc(r.city)}, NC</span><span>${esc(r.c)}</span><span>${esc(r.p)}</span><span>★ ${r.s}</span></div>
-   <div class="restaurant-actions"><button class="mb" id="rb">${rsv.open?"Hide time slots":"Reserve a table"}</button>${has?' <a class="mb o" href="cart.html">View cart</a>':""}</div>
+   <div class="restaurant-actions"><button class="mb" id="rb">${rsv.open?"Hide time slots":"Reserve a table"}</button><button class="mb o" id="menu-save-btn" type="button" aria-pressed="${isRestaurantSaved(id)}">${isRestaurantSaved(id)?"♥ Saved":"♡ Save restaurant"}</button>${isRestaurantSaved(id)?`<button class="mb o" id="menu-col-btn" type="button">Add to collection</button>`:""}${has?' <a class="mb o" href="cart.html">View cart</a>':""}</div>
   </div>
  </section>
  ${rsv.open?`<div class="mr"><h2 style="font-size:2rem">Reserve a table</h2><div class="rowc">${ds.map((d,i)=>`<button class="mchip ${i===rsv.d?"on":""}" data-d="${i}">${d}</button>`).join("")}</div>
@@ -464,186 +486,417 @@ function menuPage(){const id=+new URLSearchParams(location.search).get("id"),r=R
  <h3 style="margin-top:18px;font-size:1.5rem">Available time slots</h3><div class="rowc">${sl.map(s=>`<button class="mchip ${s.t===rsv.t?"on":""}" ${s.full?"disabled":""} data-t="${s.t}">${s.t}${s.full?" (full)":""}</button>`).join("")}</div><button class="mb" id="rc">Confirm reservation</button></div>`:""}
  <section class="mg"><div class="menu-heading"><div><span class="section-kicker">FROM THE KITCHEN</span><h2>Made for your kind of craving <span class="menu-count">${r.m.length} dishes</span></h2><p class="menu-subtitle">${esc(scene.story)}</p></div><label class="veg-toggle"><input type="checkbox" id="veg-menu" ${menuVegOnly?"checked":""}> <span>Vegetarian dishes only</span></label></div><div class="ml">${r.m.map((m,k)=>({m,k})).filter(({m})=>!menuVegOnly||m[3]).map(({m,k})=>{const q=it[m[0]]?.q||0,kind=m[3]?"veg":"nonveg",label=m[3]?"Vegetarian":"Non-vegetarian";return`<article class="mi"><div class="food-photo">${r.e}<img src="${dishPhoto(r,m[0],k)}" alt="${esc(m[0])}" loading="lazy"></div><div class="dish-copy"><div class="dish-title"><h3>${esc(m[0])}</h3><span class="diet-symbol ${kind}" role="img" aria-label="${label}" title="${label}"><i aria-hidden="true"></i></span></div><p>${esc(m[2])}</p></div><span class="pr">$${m[1]}</span><div class="act">${q?`<div class="qs"><button data-q="${k}|-1" aria-label="Remove one ${esc(m[0])}">−</button><b>${q}</b><button data-q="${k}|1" aria-label="Add one ${esc(m[0])}">+</button></div>`:`<button class="add" data-add="${k}">Add to cart</button>`}</div></article>`}).join("")}</div></section></div>`;
  v.querySelectorAll("img").forEach(img=>img.addEventListener("error",()=>{img.parentElement.classList.add("image-missing");img.remove()},{once:true}));
+ $("menu-save-btn")?.addEventListener("click",()=>toggleSaveRestaurant(id));
+ $("menu-col-btn")?.addEventListener("click",()=>openCollectionMembershipDialog(id));
  initScenePan(v.querySelector("#restaurant-hero"));
 }
 function initScenePan(hero){
  if(!hero)return;
- const image=hero.querySelector(".restaurant-photo");
- if(!image)return;
- let pan=0;
- const setPan=value=>{
-  pan=Math.max(-8,Math.min(8,value));
-  image.style.setProperty("--scene-pan-x",`${pan}%`);
+ const img=hero.querySelector(".restaurant-photo");
+ if(!img)return;
+ let offset=0,target=0,raf=0,active=false;
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ const maxShift=()=>{
+  const bounds=hero.getBoundingClientRect();
+  return Math.max(24,Math.round(bounds.width*.065));
  };
+ const apply=()=>{
+  raf=0;
+  offset+=(target-offset)*.14;
+  if(Math.abs(target-offset)<.12)offset=target;
+  img.style.setProperty("--pan-x",`${offset.toFixed(1)}px`);
+  if(offset!==target)raf=requestAnimationFrame(apply);
+ };
+ const schedule=()=>{if(!raf)raf=requestAnimationFrame(apply)};
+ const setFromRatio=ratio=>{
+  const shift=maxShift();
+  target=clamp((.5-ratio)*2*shift,-shift,shift);
+  schedule();
+ };
+ hero.addEventListener("pointerenter",e=>{
+  if(e.pointerType!=="mouse")return;
+  active=true;
+  hero.classList.add("is-panning");
+ });
  hero.addEventListener("pointermove",e=>{
   if(e.pointerType!=="mouse")return;
-  const bounds=hero.getBoundingClientRect();
-  const ratio=Math.max(0,Math.min(1,(e.clientX-bounds.left)/bounds.width));
-  const position=ratio*2-1;
-  setPan(position*8);
+  if(!active){active=true;hero.classList.add("is-panning")}
+  const rect=hero.getBoundingClientRect();
+  if(!rect.width)return;
+  setFromRatio((e.clientX-rect.left)/rect.width);
  });
  hero.addEventListener("pointerleave",()=>{
-  setPan(0);
+  active=false;
+  target=0;
+  hero.classList.remove("is-panning");
+  schedule();
  });
  hero.addEventListener("keydown",e=>{
-  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
-   e.preventDefault();
-   setPan(pan+(e.key==="ArrowRight"?4:-4));
-  }else if(e.key==="Home"){
-   e.preventDefault();
-   setPan(0);
-  }
+  const shift=maxShift(),step=Math.max(18,shift*.35);
+  if(e.key==="ArrowLeft"){e.preventDefault();target=clamp(target+step,-shift,shift);hero.classList.add("is-panning");schedule()}
+  else if(e.key==="ArrowRight"){e.preventDefault();target=clamp(target-step,-shift,shift);hero.classList.add("is-panning");schedule()}
+  else if(e.key==="Escape"&&target!==0){target=0;hero.classList.remove("is-panning");schedule()}
  });
+ addEventListener("resize",()=>{target=clamp(target,-maxShift(),maxShift());schedule()},{passive:true});
 }
-function book(){const u=U();if(!u)return rme?toast("Log in as a customer to reserve a table"):auth("in","c");if(!rsv.t)return toast("Pick a time slot first");
- res.unshift({id:Date.now(),rn:cur.n,user:me,name:u.fn+" "+u.ln,date:days()[rsv.d],t:rsv.t,sz:rsv.sz});sv("nomo_res",res);toast(`Table for ${rsv.sz} at ${cur.n}, ${rsv.t}`);rsv.t=null;menuPage()}
 
-/* cart */
-const TAX=.0725,FEE=1.99;let tip=.1,done=null;
-const money=n=>"$"+n.toFixed(2);
-const bill=()=>{const sub=Object.values(cart.items).reduce((a,x)=>a+x.p*x.q,0),tax=sub*TAX,tp=sub*tip;return{sub,tax,tp,total:sub+tax+FEE+tp}};
-const cSave=()=>{sv("nomo_cart",cart);const n=Object.values(cart.items).reduce((a,x)=>a+x.q,0),b=$("cn");b.style.display=n?"grid":"none";b.textContent=n};
-function chg(k,d){const m=cur.m[k];if(cart.rid!==cur.id){if(Object.keys(cart.items).length&&!confirm("Your cart has dishes from another restaurant. Start a new cart?"))return;cart={rid:cur.id,items:{}}}
- const x=cart.items[m[0]]||(cart.items[m[0]]={p:m[1],q:0});x.q+=d;if(x.q<=0)delete cart.items[m[0]];cSave();menuPage()}
-function cq(n,d){const x=cart.items[n];if(!x)return;x.q+=d;if(x.q<=0)delete cart.items[n];if(!Object.keys(cart.items).length)cart.rid=null;cSave();cartPage()}
-function cartPage(){const v=$("v-cart"),it=Object.entries(cart.items);
- if(done){const d=done;v.innerHTML=`<div class="cart-page"><div class="cart-success card"><span class="cart-kicker">A GOOD MEAL IS ON ITS WAY</span><div class="order-check" aria-hidden="true">✓</div><h2 class="t">Order placed</h2><p class="sub">Order <b>#${d.no}</b> from <b>${esc(d.r)}</b> is being prepared and will be ready in about 25 minutes.${d.stamped?" A new stamp was added to your passport.":""}</p>
- ${d.items.map(i=>`<div class="sl"><span>${i[1]} × ${esc(i[0])}</span><span>${money(i[1]*i[2])}</span></div>`).join("")}<div class="sl t"><span>Total paid</span><span>${money(d.total)}</span></div>
- <p class="cart-success-actions"><a class="btn" href="passport.html">View my passport</a> <a class="btn o" href="explore.html">Keep exploring</a></p></div></div>`;return}
- if(!it.length){v.innerHTML=`<div class="cart-page"><header class="cart-heading"><span class="cart-kicker">A TABLE FOR YOUR CRAVINGS</span><h2 class="t">Your cart</h2></header><section class="cart-empty"><span class="empty-plate" aria-hidden="true">✳</span><span class="cart-kicker">NOTHING ON THE TABLE YET</span><h3>Something delicious is waiting.</h3><p>Explore the neighborhood, find a new favorite and bring a little something back.</p><a class="btn" href="explore.html">Explore restaurants <span aria-hidden="true">→</span></a></section></div>`;return}
- const r=R[cart.rid],b=bill();
- v.innerHTML=`<div class="cart-page"><header class="cart-heading"><span class="cart-kicker">YOUR ORDER, THOUGHTFULLY GATHERED</span><h2 class="t">Your cart</h2><p>From <b>${esc(r.n)}</b><span class="cart-dot">·</span>${esc(r.a)}, ${esc(r.city)}</p></header><div class="cg"><section class="cart-items">
- <div class="cart-section-heading"><span>ON THE TABLE</span><b>${it.reduce((total,[,item])=>total+item.q,0)} items</b></div>
- ${it.map(([n,x])=>{const dishIndex=r.m.findIndex(m=>m[0]===n);return`<article class="ci"><div class="cie"><img src="${dishPhoto(r,n,Math.max(0,dishIndex))}" alt="${esc(n)}" loading="lazy"></div><div class="cart-item-copy"><h3>${esc(n)}</h3><small>${money(x.p)} each</small></div><div class="cq"><button data-cq="${esc(n)}|-1" aria-label="Remove one ${esc(n)}">−</button><b>${x.q}</b><button data-cq="${esc(n)}|1" aria-label="Add one ${esc(n)}">+</button></div><b class="lp">${money(x.p*x.q)}</b></article>`}).join("")}
- <p class="cart-add-more"><a href="menu.html?id=${r.id}"><span aria-hidden="true">＋</span> Add another dish from ${esc(r.n)}</a></p></section>
- <aside class="card sum"><span class="cart-kicker">AT A GLANCE</span><h3>Order summary</h3>
- ${it.map(([n,x])=>`<div class="sl"><span>${x.q} × ${esc(n)}</span><span>${money(x.p*x.q)}</span></div>`).join("")}
- <div class="sl cart-subtotal"><span>Subtotal</span><span>${money(b.sub)}</span></div>
- <div class="sl"><span>Sales tax (7.25%)</span><span>${money(b.tax)}</span></div><div class="sl"><span>Service fee</span><span>${money(FEE)}</span></div>
- <div class="sl"><span>Tip</span><span>${money(b.tp)}</span></div>
- <div class="tip-heading"><span>Leave a little extra?</span><small>Choose a tip</small></div><div class="rowc tip-options">${[0,.1,.15,.2].map(p=>`<button class="chip ${p===tip?"on":""}" data-tip="${p}">${p?p*100+"%":"No tip"}</button>`).join("")}</div>
- <div class="sl t"><span>Total</span><span>${money(b.total)}</span></div>
- <button class="btn" id="po">Place order <span aria-hidden="true">→</span></button><p class="cart-demo-note">Demo checkout · no payment will be taken</p></aside></div></div>`}
-function order(){const u=U();if(!u)return rme?toast("Log in as a customer to order"):auth("in","c");
- const r=R[cart.rid],b=bill(),stamped=u.st.length<25,bf=lvl(u.st.length);
- done={no:"NM-"+Math.floor(1e4+Math.random()*9e4),r:r.n,items:Object.entries(cart.items).map(([n,x])=>[n,x.q,x.p]),total:b.total,stamped};
- if(stamped){u.st.push({id:r.id,n:r.n,e:r.e,d:new Date().toLocaleDateString(),ts:Date.now()});sv("nomo_users",users);const a=lvl(u.st.length);if(a>bf)toast("Level up: "+LV[a][0]+"!")}
- cart={rid:null,items:{}};cSave();cartPage();scrollTo(0,0)}
-document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
- if(t.id==="rb"){rsv.open=!rsv.open;menuPage()}
- else if(t.dataset.d!==undefined){rsv.d=+t.dataset.d;rsv.t=null;menuPage()}
- else if(t.dataset.t){rsv.t=t.dataset.t;menuPage()}
- else if(t.id==="rc")book();
- else if(t.dataset.add!==undefined)chg(+t.dataset.add,1);
- else if(t.dataset.q){const[k,d]=t.dataset.q.split("|");chg(+k,+d)}
- else if(t.dataset.cq){const i=t.dataset.cq.lastIndexOf("|");cq(t.dataset.cq.slice(0,i),+t.dataset.cq.slice(i+1))}
- else if(t.dataset.tip!==undefined){tip=+t.dataset.tip;cartPage()}
- else if(t.id==="po")order();
- else if(t.dataset.bk)flipBook(+t.dataset.bk);
- else if(t.dataset.f)t.dataset.f==="rest"?auth("up","r"):auth("in","c")});
-document.addEventListener("change",e=>{
- if(e.target.id==="rz")rsv.sz=+e.target.value;
- else if(e.target.id==="veg-menu"){
-  menuVegOnly=e.target.checked;
-  const url=new URL(location.href);
-  if(menuVegOnly)url.searchParams.set("veg","1");else url.searchParams.delete("veg");
-  history.replaceState(null,"",url);
-  menuPage();
+const cSave=()=>sv("nomo_cart",cart),cCount=()=>Object.values(cart.items).reduce((a,b)=>a+b.q,0);
+function badge(){const b=$("cb"),n=cCount();if(!b)return;b.textContent=n;b.classList.toggle("hide",!n)}
+function addDish(rid,k,d){
+ if(!U())return auth("in","c");
+ if(cart.rid!==null&&cart.rid!==rid&&cCount()){if(!confirm("Start a new order for this restaurant? Your current cart items will be cleared."))return;cart={rid:null,items:{}}}
+ cart.rid=rid;const m=R[rid].m[k];if(!m)return;const it=cart.items[m[0]]||(cart.items[m[0]]={p:m[1],q:0});
+ it.q+=d;if(it.q<=0)delete cart.items[m[0]];if(!cCount())cart.rid=null;
+ cSave();badge();menuPage();toast(d>0?m[0]+" added":m[0]+" removed");
+}
+
+function cartPage(){
+ const v=$("v-cart"),ids=Object.keys(cart.items),r=R[cart.rid];
+ if(!r||!ids.length){v.innerHTML='<h1>Your cart</h1><p class="sub">Nothing in here yet. <a href="explore.html" style="text-decoration:underline">Explore restaurants</a> to add dishes.</p>';return}
+ const sub=ids.reduce((s,k)=>s+cart.items[k].p*cart.items[k].q,0),tax=sub*.0725,fee=2.99,tot=sub+tax+fee;
+ v.innerHTML=`<h1>Your cart</h1><p class="sub">Ordering from <b>${esc(r.n)}</b> · <a href="menu.html?id=${r.id}" style="text-decoration:underline">Back to menu</a></p>
+ <div class="cart-grid"><div class="card">${ids.map(k=>{const it=cart.items[k],idx=r.m.findIndex(m=>m[0]===k);return`<div class="ci"><div><b>${esc(k)}</b><div class="meta">$${it.p.toFixed(2)} each</div></div><div class="qs"><button data-c="${esc(k)}|-1">−</button><b>${it.q}</b><button data-c="${esc(k)}|1">+</button></div><b>$${(it.p*it.q).toFixed(2)}</b></div>`}).join("")}</div>
+ <div class="card"><h3>Order summary</h3><div class="sum"><span>Subtotal</span><span>$${sub.toFixed(2)}</span></div><div class="sum"><span>NC tax (7.25%)</span><span>$${tax.toFixed(2)}</span></div><div class="sum"><span>Delivery</span><span>$${fee.toFixed(2)}</span></div><div class="sum tot"><span>Total</span><span>$${tot.toFixed(2)}</span></div><button class="btn" id="co" style="width:100%;margin-top:18px">Place order</button></div></div>`;
+ v.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.c.split("|");cart.items[k].q+=+d;if(cart.items[k].q<=0)delete cart.items[k];if(!cCount())cart.rid=null;cSave();badge();cartPage()});
+ $("co").onclick=()=>{
+  const u=U();if(!u)return auth("in","c");
+  const stamp=!u.st.some(s=>s.id===r.id);if(stamp)u.st.push({id:r.id,n:r.n,c:r.c,date:new Date().toLocaleDateString()});
+  sv("nomo_users",users);cart={rid:null,items:{}};cSave();badge();
+  v.innerHTML=`<div class="card" style="text-align:center;padding:40px"><h2>Order placed!</h2><p class="sub">${esc(r.n)} is preparing your food.${stamp?" A new stamp was added to your passport!":""}</p><a class="btn" href="passport.html" style="text-decoration:none;margin-top:8px">Open passport</a></div>`;
+ };
+}
+
+/* reservations */
+document.addEventListener("click",e=>{
+ if(e.target.id==="rb"){rsv.open=!rsv.open;menuPage()}
+ const d=e.target.closest("[data-d]");if(d){rsv.d=+d.dataset.d;menuPage()}
+ const t=e.target.closest("[data-t]");if(t){rsv.t=t.dataset.t;menuPage()}
+ const add=e.target.closest("[data-add]");if(add)addDish(cur.id,+add.dataset.add,1);
+ const q=e.target.closest("[data-q]");if(q){const[k,amt]=q.dataset.q.split("|");addDish(cur.id,+k,+amt)}
+ if(e.target.id==="veg-menu"){menuVegOnly=e.target.checked;menuPage()}
+ if(e.target.id==="rc"){
+  const u=U();if(!u)return auth("in","c");
+  if(!rsv.t)return toast("Pick a time slot first");
+  const sz=$("rz").value;res.unshift({id:Date.now(),who:u.fn+" "+u.ln,email:u.email,rid:cur.id,r:cur.n,day:days()[rsv.d],time:rsv.t,sz});
+  sv("nomo_res",res);toast("Table reserved at "+cur.n);rsv.open=false;menuPage();
  }
 });
 
-/* restaurant dashboard */
-function dash(){const r=rests[rme],v=$("v-dash");
- if(!r){v.innerHTML=`<h2 class="t">Restaurant dashboard</h2><p class="sub">Log in with your restaurant code to see your details and reservations.</p><button class="btn" onclick="auth('in','r')">Restaurant log in</button>`;return}
- const f=(id,l,val)=>`<div><label for="d${id}">${l}</label><input id="d${id}" value="${esc(val)}"></div>`,rs=res.filter(x=>x.rn.toLowerCase()===r.n.toLowerCase());
- v.innerHTML=`<h2 class="t">${esc(r.n)}</h2><p class="sub">Restaurant code ${esc(r.code)} · ${esc(r.email)}. Menu management is coming in a future update.</p>
- <div class="card"><div class="f2">${f("n","Restaurant name",r.n)}${f("cu","Cuisine type",r.cu)}${f("ad","Address",r.ad)}${f("ph","Phone",r.ph)}${f("ow","Owner or manager",r.ow)}</div><p style="margin:16px 0 0"><button class="btn" id="ds">Save changes</button></p></div>
- <h2 class="t" style="font-size:2.2rem;margin-top:40px">Reservations</h2>${rs.length?rs.map(x=>`<div class="rv"><b>${esc(x.name)}</b><span>${esc(x.date)}, ${esc(x.t)} · party of ${x.sz}</span></div>`).join(""):'<p class="sub">No reservations yet. Bookings made under your restaurant name appear here.</p>'}`;
- $("ds").onclick=()=>{const g=id=>$("d"+id).value.trim();if(!g("n")||!g("ad"))return toast("Name and address are required");Object.assign(r,{n:g("n"),cu:g("cu"),ad:g("ad"),ph:g("ph"),ow:g("ow")});sv("nomo_rests",rests);toast("Changes saved");dash()}}
-
-/* passport stamps: one hand-inked design per restaurant */
-const MON=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-const fd=s=>{const d=new Date(s.ts||s.d);return isNaN(d)?"2026":String(d.getDate()).padStart(2,"0")+" "+MON[d.getMonth()]+" "+d.getFullYear()};
-const INK=["#1d3d9c","#c62828","#1f8a4c","#c62828","#6a2fa0","#1f8a4c","#1d3d9c","#0f7b8c","#8b2a14","#c62828"];
-const KIND=["c","c","n","q","o","h","c","a","r","c"],VAR=["double","dash","","","","","band","","","coin"];
-const EMB=['<path d="M-22-18Q0-30 22-18L0 26Z"/><circle cx="-6" cy="-8" r="3.5" fill="currentColor"/><circle cx="8" cy="-3" r="3.5" fill="currentColor"/><circle cy="10" r="3" fill="currentColor"/>',
-'<path d="M0 22C-14 10-14-8 0-22C14-8 14 10 0 22Z"/><path d="M-4 22C-26 16-30-6-20-16C-14-6-10 8-4 22ZM4 22C26 16 30-6 20-16C14-6 10 8 4 22Z"/>',
-'<circle r="9"/>'+[...Array(8)].map((_,i)=>`<path d="M0-15V-24" transform="rotate(${i*45})"/>`).join(""),
-'<circle cy="-6" r="13" fill="currentColor"/><path d="M-26 18q6.5-8 13 0t13 0t13 0"/><path d="M-26 27q6.5-8 13 0t13 0t13 0"/>',
-'<circle r="24"/><circle r="15"/><circle r="6" fill="currentColor"/><path d="M-24 0H-15M15 0H24M0-24V-15M0 15V24"/>',
-'<path d="M0-26L9-8H-9ZM-14-6H14L19 8H-19ZM-22 10H22V24H-22Z"/>',
-'<circle r="22"/><path d="M0-22A11 11 0 0 1 0 0A11 11 0 0 0 0 22"/><circle cy="-11" r="3" fill="currentColor"/>',
-'<path d="M-20 24V-4A20 20 0 0 1 20-4V24Z"/><path d="M-10 24V0A10 10 0 0 1 10 0V24"/>',
-'<path d="M0-26C10-10 22-4 18 10C14 24-14 24-18 10C-20 0-8-6 0-26Z"/><path d="M0 22C-6 16-4 8 0 4C4 8 6 16 0 22Z"/>',
-'<path d="M-24 8Q0-30 24 8Q0 24-24 8Z"/><path d="M-12 0l4 8M0-4v12M12 0l-4 8"/>'];
-function stamp(id,ds,u){const r=R[id],si=id%INK.length,c=INK[si],k=KIND[si],v=VAR[si],x=t=>t.replace(/&/g,"&amp;"),nm=x(r.n.toUpperCase()),cu=x(r.c.toUpperCase()),ar=cu+" · "+r.city.toUpperCase(),
- em=(a,b,s)=>`<g transform="translate(${a} ${b}) scale(${s})" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${EMB[si]}</g>`,
- tx=(a,b,fs,t,w=700)=>`<text x="${a}" y="${b}" text-anchor="middle" font-size="${fs}" font-weight="${w}" letter-spacing="1">${t}</text>`,
- dt=(b,fs,a=100)=>`<text x="${a}" y="${b}" text-anchor="middle" font-family="'Courier New',monospace" font-size="${fs}" font-weight="700">${ds}</text>`,
- ln=(w,extra="")=>`fill="none" stroke="currentColor" stroke-width="${w}" ${extra}`;let b="";
- if(k==="c")b=`<circle cx="100" cy="100" r="92" ${ln(v==="coin"?7:4,v==="dash"?'stroke-dasharray="3 5"':v==="coin"?'stroke-dasharray="9 5"':"")}/><circle cx="100" cy="100" r="84" ${ln(1.5)}/><circle cx="100" cy="100" r="55" ${ln(1.5,v==="dash"?'stroke-dasharray="2 4"':"")}/>
- <path id="${u}t" d="M38 100A62 62 0 0 1 162 100" fill="none"/><path id="${u}b" d="M22 100A78 78 0 0 0 178 100" fill="none"/>
- <text font-size="14" font-weight="800" letter-spacing="1.5" text-anchor="middle"><textPath href="#${u}t" startOffset="50%">${nm}</textPath></text><text font-size="10.5" font-weight="700" letter-spacing="1" text-anchor="middle"><textPath href="#${u}b" startOffset="50%">${ar}</textPath></text>
- ${v==="band"?`${em(100,74,.55)}<rect x="46" y="94" width="108" height="26" ${ln(2.5)}/>${dt(112,14)}`:`${em(100,82,.8)}${dt(126,13)}`}`;
- else if(k==="o")b=`<ellipse cx="100" cy="100" rx="94" ry="70" ${ln(4)}/><ellipse cx="100" cy="100" rx="86" ry="62" ${ln(1.5)}/>${tx(100,58,12,nm,800)}${em(100,88,.5)}${dt(122,15)}${tx(100,146,10,cu)}`;
- else if(k==="n")b=`<path d="M24 40H176A10 10 0 0 0 186 50V150A10 10 0 0 0 176 160H24A10 10 0 0 0 14 150V50A10 10 0 0 0 24 40Z" ${ln(4)}/>${tx(100,66,15,nm,800)}<path d="M28 76H172" ${ln(1.5,'stroke-dasharray="3 3"')}/>${em(52,110,.6)}${dt(108,14,122)}${tx(58,148,10,cu)}<rect x="128" y="133" width="46" height="18" ${ln(2,'stroke-dasharray="3 2"')}/>${tx(151,146,10,"N° "+String(id+1).padStart(3,"0"))}`;
- else if(k==="q")b=`<rect x="16" y="16" width="168" height="168" rx="8" ${ln(5)}/><rect x="26" y="26" width="148" height="148" ${ln(1.5)}/>${tx(100,56,16,nm,800)}${em(100,100,.85)}${dt(146,14)}${tx(100,166,10,r.city.toUpperCase()+" · N.C.")}`;
- else if(k==="h")b=`<polygon points="60,8 140,8 192,60 192,140 140,192 60,192 8,140 8,60" ${ln(4)}/><polygon points="66,21 134,21 179,66 179,134 134,179 66,179 21,134 21,66" ${ln(1.5)}/>${tx(100,56,13,nm,800)}${em(100,97,.65)}${dt(140,14)}${tx(100,160,10,cu)}`;
- else if(k==="a")b=`<path d="M22 190V92A78 78 0 0 1 178 92V190Z" ${ln(4)}/><path d="M32 180V92A68 68 0 0 1 168 92V180Z" ${ln(1.5)}/>${em(100,80,.6)}${tx(100,124,13,nm,800)}${dt(148,14)}${tx(100,168,10,cu)}`;
- else b=`<rect x="8" y="46" width="184" height="108" rx="8" ${ln(6)}/><rect x="17" y="55" width="166" height="90" rx="4" ${ln(1.5)}/>${tx(100,82,17,nm,800)}<text x="100" y="99" text-anchor="middle" font-size="10">★ ★ ★ ★ ★</text>${em(42,124,.4)}${dt(129,14,122)}`;
- return `<svg class="stm" viewBox="0 0 200 200" style="color:${c}" role="img" aria-label="${r.n} stamp, ${ds}"><g filter="url(#ink)" fill="currentColor" font-family="Nunito,system-ui,sans-serif">${b}</g></svg>`}
-
-/* passport book with page flip */
-let bs=0,flipping=false;const PER=4,POS=[[5,12,44],[51,8,42],[7,52,42],[50,50,45]];
-function pageHtml(u,p){const st=u.st.slice(p*PER,p*PER+PER);
- return `<div class="pgc"><small class="pgh">VISAS</small>${st.map((s,i)=>{const k=p*PER+i,q=POS[i];return`<div class="bs" style="left:${q[0]}%;top:${q[1]}%;width:${q[2]}%;transform:rotate(${k*47%36-18}deg)">${stamp(s.id,fd(s),"b"+k)}</div>`}).join("")}${!u.st.length&&p===0?'<p class="pge">Your first stamp will land here. Place an order to get started.</p>':""}<small class="pgn">${p+1}</small></div>`}
-const pgs=u=>{const P=Math.max(2,Math.ceil(u.st.length/PER));return Math.ceil(P/2)};
-function bookHtml(u,first){const S=pgs(u);bs=Math.min(bs,S-1);
- return `<div class="bkw ${first?"in":""}"><div class="spread"><div class="pg l">${pageHtml(u,bs*2)}</div><div class="pg r">${pageHtml(u,bs*2+1)}</div></div>
- <div class="bkc"><button class="btn o" data-bk="-1" ${bs===0?"disabled":""}>← Previous</button><span>Pages ${bs*2+1}–${bs*2+2} of ${S*2}</span><button class="btn o" data-bk="1" ${bs>=S-1?"disabled":""}>Next →</button></div></div>`}
-const renderBook=first=>{const u=U();if(u&&$("bkroot"))$("bkroot").innerHTML=bookHtml(u,first)};
-function flipBook(d){const u=U();if(!u||flipping)return;const ns=bs+d;if(ns<0||ns>=pgs(u))return;
- if(matchMedia("(prefers-reduced-motion:reduce)").matches){bs=ns;renderBook();return}
- flipping=true;const sp=document.querySelector(".spread");
- sp.innerHTML=d>0?`<div class="pg l">${pageHtml(u,bs*2)}</div><div class="pg r">${pageHtml(u,ns*2+1)}</div><div class="leaf next"><div class="pg front r">${pageHtml(u,bs*2+1)}</div><div class="pg back l">${pageHtml(u,ns*2)}</div></div>`
- :`<div class="pg l">${pageHtml(u,ns*2)}</div><div class="pg r">${pageHtml(u,bs*2+1)}</div><div class="leaf prev"><div class="pg front l">${pageHtml(u,bs*2)}</div><div class="pg back r">${pageHtml(u,ns*2+1)}</div></div>`;
- const lf=sp.querySelector(".leaf");lf.getBoundingClientRect();lf.classList.add("go");
- setTimeout(()=>{bs=ns;flipping=false;renderBook()},980)}
-
 /* passport */
-function passport(){const u=U(),v=$("v-passport");
- if(!u){v.innerHTML=`<div class="passport-page"><header class="passport-heading"><span class="passport-kicker">YOUR TABLE, YOUR TRAIL</span><h1>Your Food<br><em>Passport.</em></h1><p>A little record of everywhere delicious has taken you. Sign in to collect your stamps and keep exploring.</p><button class="btn" onclick="auth('up','c')">Start your passport <span aria-hidden="true">→</span></button></header><div class="passport-guest-card"><span class="passport-medallion" aria-hidden="true">✳</span><span class="passport-kicker">A KEEPSAKE OF GOOD TASTE</span><h2>Every visit leaves a mark.</h2><p>Collect a unique stamp each time you order. Your next favorite place is only a page away.</p></div></div>`;return}
- const n=u.st.length,tried=new Set(u.st.map(s=>s.id)).size,i=lvl(n),nx=LV[i+1],nm=s=>s.toUpperCase().replace(/[^A-Z]/g,""),my=res.filter(x=>x.user===me);
- v.innerHTML=`<div class="passport-page"><header class="passport-heading"><span class="passport-kicker">YOUR TABLE, YOUR TRAIL</span><h1>Your Food<br><em>Passport.</em></h1><p>Your personal record of good meals, new places and the flavors worth remembering.</p><div class="passport-stats"><div><b>${n}</b><span>STAMP${n===1?"":"S"} COLLECTED</span></div><div><b>${tried}</b><span>PLACES VISITED</span></div><div><b>${i<0?"Newcomer":LV[i][0]}</b><span>CURRENT RANK</span></div></div></header>
- <div class="book"><div class="cover"><div><span class="cm">🍴</span><br><small>NOMO</small><h3>WORLD<br>FOOD<br>PASSPORT</h3><small>✦ ✦ ✦</small></div></div>
- <div class="page"><div class="ph2"><b>NOMO WORLD PASSPORT</b><span>Type P · Code NMO</span></div>
- <div class="pb"><div class="pic">${esc(u.fn[0])}${esc(u.ln[0])}</div><div class="pf">
- <div><small>SURNAME</small><b>${esc(u.ln)}</b></div><div><small>GIVEN NAMES</small><b>${esc(u.fn)}</b></div><div><small>AGE</small><b>${u.ag}</b></div><div><small>SEX</small><b>${esc(u.gn)}</b></div>
- <div><small>COUNTRY OF RESIDENCE</small><b>${esc(u.co)}</b></div><div><small>RESTAURANTS TRIED</small><b>${tried}</b></div><div><small>PASSPORT NO.</small><b>${u.no}</b></div><div><small>DATE OF ISSUE</small><b>${esc(u.iss||"2026")}</b></div><div><small>LEVEL</small><b>${i<0?"Newcomer":LV[i][0]}</b></div></div></div>
- <div class="mrz2">P&lt;NMO${nm(u.ln)}&lt;&lt;${nm(u.fn)}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${u.no}&lt;NMO${String(u.ag).padStart(3,"0")}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div><div class="seal">VALID</div></div></div>
- <section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">LITTLE MEMENTOS</span><h2>Stamps collected</h2><p>Every order earns its own mark. Each restaurant leaves a different impression.</p></div>
- <div class="visa"><div class="stamps">${Array.from({length:25},(_,k)=>{const s=u.st[k];return s?`<div class="sst ${k===n-1?"new":""}" title="${esc(s.n)}, ${fd(s)}" style="transform:rotate(${k*53%30-15}deg)">${stamp(s.id,fd(s),"g"+k)}</div>`:`<div class="slot">${k+1}</div>`}).join("")}</div></div>
- </section><section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">BETWEEN THE COVERS</span><h2>Your passport book</h2><p>Flip through the pages to see your stamps gathered in one place.</p></div>
- <div id="bkroot">${bookHtml(u,true)}</div>
- </section><section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">YOUR NEXT MILESTONE</span><h2>Food roadmap</h2><p>${nx?`${nx[1]-n} more stamp${nx[1]-n>1?"s":""} to reach ${nx[0]}.`:"You completed the expedition."}</p></div>
- <div class="prog"><i style="width:${n/25*100}%"></i></div><div class="lv">${LV.map((l,k)=>`<div class="${k<i?"done":k===i?"now":""}"><b>${l[0]}</b><br><small>${l[1]} stamps</small></div>`).join("")}</div></section>
- <section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">THE NEXT TABLE</span><h2>Reservations</h2><p>Your upcoming and recent plans.</p></div>${my.length?my.map(x=>`<div class="rv"><b>${esc(x.rn)}</b><span>${esc(x.date)}, ${esc(x.t)} · party of ${x.sz}</span></div>`).join(""):'<p class="sub">No reservations yet. Open a restaurant menu and tap Reserve a table.</p>'}</section></div>`}
+function passport(){
+ const u=U(),v=$("v-passport");
+ if(!u){v.innerHTML=`<div class="passport-gate"><span class="passport-kicker">FOOD PASSPORT</span><h1>Your culinary<br><em>stamp book.</em></h1><p>Sign in to collect stamps as you explore restaurants and track your progress across cuisines.</p><button class="btn" onclick="auth('in','c')">Sign in to view passport <span aria-hidden="true">→</span></button></div>`;return}
+ const k=lvl(u.st.length),curLv=LV[k]?.[0]||"Newcomer",nextLv=LV[k+1],pct=nextLv?Math.min(100,Math.round(u.st.length/nextLv[1]*100)):100;
+ const byCity={},byCuisine={};
+ u.st.forEach(s=>{const rest=R.find(x=>x.id===s.id);const cName=rest?.city||"Raleigh";const cuName=s.c||rest?.c||"Local";byCity[cName]=(byCity[cName]||0)+1;byCuisine[cuName]=(byCuisine[cuName]||0)+1});
+ const topCities=Object.entries(byCity).sort((a,b)=>b[1]-a[1]).slice(0,4);
+ const topCuisines=Object.entries(byCuisine).sort((a,b)=>b[1]-a[1]).slice(0,4);
+ v.innerHTML=`<div class="passport-page">
+ <header class="passport-hero">
+  <div class="passport-hero-copy">
+   <span class="passport-kicker">NOMO PASSPORT · ${esc(u.no)}</span>
+   <h1>${esc(u.fn)} ${esc(u.ln)}</h1>
+   <p>Every visit, shared dish, and neighborhood table leaves a mark in your personal dining record.</p>
+  </div>
+  <div class="passport-rank-card">
+   <span class="passport-kicker">CURRENT TIER</span>
+   <strong>${curLv}</strong>
+   <div class="passport-meter"><div class="passport-meter-fill" style="width:${pct}%"></div></div>
+   <small>${nextLv?`${u.st.length} of ${nextLv[1]} stamps toward ${nextLv[0]}`:`${u.st.length} stamps · Top tier reached`}</small>
+  </div>
+ </header>
+ <section class="passport-stats" aria-label="Passport summary">
+  <article class="passport-stat"><span>STAMPS COLLECTED</span><b>${u.st.length}</b><small>${u.st.length===1?"Restaurant visited":"Restaurants visited"}</small></article>
+  <article class="passport-stat"><span>EXPLORER LEVEL</span><b>${curLv}</b><small>${nextLv?`${Math.max(0,nextLv[1]-u.st.length)} more to ${nextLv[0]}`:"All milestones unlocked"}</small></article>
+  <article class="passport-stat"><span>CUISINES TASTED</span><b>${Object.keys(byCuisine).length}</b><small>${topCuisines[0]?`Most visited: ${esc(topCuisines[0][0])}`:"Start exploring menus"}</small></article>
+  <article class="passport-stat"><span>MEMBER SINCE</span><b>${esc(u.iss)}</b><small>${esc(u.co)}</small></article>
+ </section>
+ <section class="passport-breakdown">
+  <article class="passport-panel">
+   <div class="passport-panel-head"><span class="passport-kicker">BY CITY</span><h2>Where you’ve dined</h2></div>
+   ${topCities.length?`<div class="passport-tags">${topCities.map(([name,count])=>`<div class="passport-pill"><span>${esc(name)}, NC</span><b>${count}</b></div>`).join("")}</div>`:`<p class="passport-empty-note">No city stamps yet. Visit a restaurant or place an order to earn your first stamp.</p>`}
+  </article>
+  <article class="passport-panel">
+   <div class="passport-panel-head"><span class="passport-kicker">BY CUISINE</span><h2>Flavors explored</h2></div>
+   ${topCuisines.length?`<div class="passport-tags">${topCuisines.map(([name,count])=>`<div class="passport-pill"><span>${esc(name)}</span><b>${count}</b></div>`).join("")}</div>`:`<p class="passport-empty-note">Your cuisine stamps will appear here as you try new spots.</p>`}
+  </article>
+ </section>
+ <section class="passport-stamps-section">
+  <div class="passport-section-head">
+   <div><span class="passport-kicker">STAMP COLLECTION</span><h2>Collected stamps</h2></div>
+   <a class="passport-explore-link" href="explore.html">Discover more restaurants <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="passport-stamps">${u.st.length?u.st.map(s=>{const rest=R.find(x=>x.id===s.id);return`<a class="stamp" href="menu.html?id=${s.id}"><span class="stamp-top"><span class="stamp-badge">VERIFIED STAMP</span><span class="stamp-date">${esc(s.date)}</span></span><div class="em">${rest?.e||"🍽️"}</div><h3>${esc(s.n)}</h3><p class="stamp-meta">${esc(s.c)}${rest?.city?` · ${esc(rest.city)}, NC`:""}</p></a>`}).join(""):`<div class="passport-empty-state"><h3>No stamps collected yet</h3><p>Explore local restaurants, reserve a table, or place an order to start filling your passport.</p><a class="btn" href="explore.html" style="text-decoration:none">Explore restaurants <span aria-hidden="true">→</span></a></div>`}</div>
+ </section>
+ </div>`;
+}
 
 /* community */
-function community(){const u=U();
- $("comp").innerHTML=u?`<div class="compose-heading"><span class="community-kicker">YOUR TASTE, YOUR WORDS</span><h2>Leave a little love note.</h2><p>Tell the next food explorer what made the meal memorable.</p></div><div class="compose-fields"><div><label for="pr">The place</label><select id="pr">${R.map(r=>`<option>${esc(r.n)}</option>`).join("")}</select></div><div><label for="pd">The dish</label><input id="pd" placeholder="What did you order?"></div><div class="compose-note"><label for="pt">The reason to go</label><textarea id="pt" rows="3" placeholder="A flavor, a moment, a detail you still think about…"></textarea></div></div><div class="compose-footer"><span>GOOD RECOMMENDATIONS DESERVE TO BE SHARED.</span><button class="btn" id="pb">Share your note <span aria-hidden="true">→</span></button></div>`:`<div class="compose-heading"><span class="community-kicker">PULL UP A CHAIR</span><h2>Good finds are better shared.</h2><p>Join the table to leave a recommendation, reply to a fellow explorer or save a favorite with a like.</p><button class="btn" onclick="auth('in')">Log in to join the table <span aria-hidden="true">→</span></button></div>`;
- $("pg").innerHTML=posts.map((p,index)=>{const on=me&&p.by.includes(me),r=R.find(x=>x.n===p.r),dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0,photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900),initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div><h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button></div></div></article>`}).join("");
- $("pg").querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
-document.addEventListener("click",e=>{const t=e.target;
- if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",r:$("pr").value,d,t:x,by:[],b:0,re:[]});sv("nomo_posts",posts);community();toast("Posted")}
- if(t.dataset.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);sv("nomo_posts",posts);community()}
- if(t.dataset.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});sv("nomo_posts",posts);community()}}});
+const byMe=p=>U()&&p.by.includes(U().email);
+function community(){
+ const u=U(),q=($("cs")?.value||"").toLowerCase(),f=posts.filter(p=>(p.u+p.r+p.d+p.t).toLowerCase().includes(q));
+ $("ps").innerHTML=f.length?f.map(p=>`<article class="card post"><div class="post-h"><div class="av">${esc(p.u[0])}</div><div><b>${esc(p.u)}</b><div class="meta">at <a href="menu.html?id=${Math.max(0,R.findIndex(r=>r.n===p.r))}" style="text-decoration:underline">${esc(p.r)}</a> · <b>${esc(p.d)}</b></div></div></div><p style="margin:0">${esc(p.t)}</p><div class="post-f"><button class="like ${byMe(p)?"on":""}" data-like="${p.id}">♥ <span>${p.b}</span></button><button class="like" data-tog="${p.id}">💬 ${p.re.length} ${p.re.length===1?"reply":"replies"}</button></div><div class="replies hide" id="rep-${p.id}">${p.re.map(r=>`<div class="reply"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}${u?`<form class="rform" data-rf="${p.id}"><input placeholder="Write a reply…" required><button class="btn" style="padding:9px 16px">Reply</button></form>`:""}</div></article>`).join(""):'<p class="sub">No posts match your search.</p>';
+}
+$("cs")?.addEventListener("input",community);
+$("ps")?.addEventListener("click",e=>{
+ const l=e.target.closest("[data-like]");
+ if(l){const u=U();if(!u)return auth("in","c");const p=posts.find(x=>x.id===+l.dataset.like);const i=p.by.indexOf(u.email);if(i<0){p.by.push(u.email);p.b++}else{p.by.splice(i,1);p.b--}sv("nomo_posts",posts);community();return}
+ const t=e.target.closest("[data-tog]");if(t)$("rep-"+t.dataset.tog).classList.toggle("hide");
+});
+$("ps")?.addEventListener("submit",e=>{
+ const f=e.target.closest("[data-rf]");if(!f)return;e.preventDefault();
+ const u=U();if(!u)return auth("in","c");const inp=f.querySelector("input"),t=inp.value.trim();if(!t)return;
+ posts.find(x=>x.id===+f.dataset.rf).re.push({u:u.fn,t});sv("nomo_posts",posts);community();$("rep-"+f.dataset.rf).classList.remove("hide");
+});
+$("pf")?.addEventListener("submit",e=>{
+ e.preventDefault();const u=U();if(!u)return auth("in","c");
+ const r=$("pr").value.trim(),d=$("pd").value.trim(),t=$("pt").value.trim();if(!r||!d||!t)return;
+ posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",r,d,t,by:[],b:0,re:[]});sv("nomo_posts",posts);
+ $("pf").reset();toast("Post shared!");community();
+});
+
+/* restaurant dashboard */
+function dash(){
+ const r=rests[rme],v=$("v-dash");
+ if(!r){v.innerHTML=`<div class="card" style="text-align:center;padding:40px"><h2>Restaurant partners</h2><p class="sub">Sign in with a restaurant code to view reservations and edit your profile.</p><button class="btn" onclick="auth('in','r')">Partner sign in</button></div>`;return}
+ const mine=res.filter(x=>x.rid===r.id||x.r===r.n);
+ v.innerHTML=`<div class="dash-head"><div><h1>${esc(r.n)}</h1><p class="sub">Code <b>${esc(r.code)}</b> · ${esc(r.cu)} · ${esc(r.ad)}</p></div><button class="btn o" id="do">Sign out</button></div>
+ <div class="grid2"><div class="card"><h3>Reservations (${mine.length})</h3>${mine.length?mine.map(x=>`<div class="res-row"><div><b>${esc(x.who)}</b><div class="meta">${esc(x.email)}</div></div><span class="tag g">${esc(x.day)} · ${esc(x.time)} · ${x.sz} guests</span></div>`).join(""):'<p class="sub">No reservations yet.</p>'}</div>
+ <div class="card"><h3>Restaurant profile</h3><div class="f2" style="margin-top:12px"><div><label>Name</label><input id="rn2" value="${esc(r.n)}"></div><div><label>Phone</label><input id="rp2" value="${esc(r.ph||"")}"></div><div class="full"><label>Address</label><input id="ra2" value="${esc(r.ad)}"></div><div class="full"><label>Owner / manager</label><input id="ro2" value="${esc(r.ow)}"></div></div><button class="btn" id="rs" style="margin-top:16px">Save profile</button></div></div>`;
+ $("do").onclick=()=>{rme=null;sv("nomo_rme",null);location.href="index.html"};
+ $("rs").onclick=()=>{r.n=$("rn2").value.trim()||r.n;r.ph=$("rp2").value.trim();r.ad=$("ra2").value.trim()||r.ad;r.ow=$("ro2").value.trim()||r.ow;sv("nomo_rests",rests);toast("Profile saved");dash()};
+}
 
 /* settings */
 function settings(){const u=U(),v=$("v-settings");if(!u){v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Sign in to review and update the details on your food passport.</p><button class="btn" onclick="auth('in')">Log in <span aria-hidden="true">→</span></button></header></div>`;return}
  const f=(id,l,val,t="text")=>`<div><label for="s${id}">${l}</label><input id="s${id}" type="${t}" value="${esc(val)}"></div>`;
  v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Keep the details on your food passport up to date.</p></header><div class="settings-layout"><aside class="settings-profile"><span class="settings-avatar">${esc(u.fn[0])}${esc(u.ln[0])}</span><span class="settings-kicker">FOOD EXPLORER</span><h2>${esc(u.fn)} ${esc(u.ln)}</h2><p>${esc(u.email)}</p><a href="passport.html">View your passport <span aria-hidden="true">↗</span></a></aside><section class="settings-form"><div class="settings-form-heading"><div><span class="settings-kicker">PERSONAL DETAILS</span><h2>Your information</h2></div><span class="settings-edit-note">Changes appear on your passport</span></div><div class="f2">${f("fn","First name",u.fn)}${f("ln","Last name",u.ln)}${f("ag","Age",u.ag,"number")}<div><label for="sgn">Gender</label><select id="sgn">${["Female","Male","Non-binary","Prefer not to say"].map(g=>`<option ${g===u.gn?"selected":""}>${g}</option>`).join("")}</select></div>${f("co","Country of residence",u.co)}<div class="full"><label for="sem">Email used to sign up</label><input id="sem" value="${esc(u.email)}" readonly></div></div><p class="settings-save"><button class="btn" id="ss">Save changes <span aria-hidden="true">→</span></button></p></section></div></div>`;
- $("ss").onclick=()=>{const g=id=>$("s"+id).value.trim();if(!g("fn")||!g("ln")||!g("co")||!(+g("ag")>0))return toast("Fill in every field");Object.assign(u,{fn:g("fn"),ln:g("ln"),ag:+g("ag"),gn:$("sgn").value,co:g("co")});sv("nomo_users",users);toast("Changes saved")}}
+ $("ss").onclick=()=>{const g=id=>$("s"+id).value.trim();if(!g("fn")||!g("ln")||!g("co")||!(+g("ag")>0))return toast("Fill in every field");Object.assign(u,{fn:g("fn"),ln:g("ln"),ag:+g("ag"),gn:$("sgn").value,co:g("co")});sv("nomo_users",users);toast("Changes saved")};
+ if(!$("saved-panel")){const panelHost=document.createElement("section");panelHost.id="saved-panel";panelHost.className="saved-panel-wrap";v.querySelector(".settings-page")?.appendChild(panelHost)}
+ renderSavedPanel();
+}
+
+/* saved restaurants & collections (sachith) */
+let savedCollectionFilter="All",savedActiveCollectionId=null;
+function normalizeSavedStore(u){
+ if(!u||typeof u!=="object")return{ids:[],collections:[]};
+ if(!Array.isArray(u.savedIds))u.savedIds=[];
+ if(!Array.isArray(u.collections))u.collections=[];
+ const validRestaurantIds=new Set(R.map(r=>r.id));
+ const seenIds=new Set();
+ u.savedIds=u.savedIds.map(Number).filter(id=>Number.isInteger(id)&&validRestaurantIds.has(id)&&!seenIds.has(id)&&seenIds.add(id));
+ const savedSet=new Set(u.savedIds);
+ const seenColIds=new Set();
+ u.collections=u.collections.filter(col=>col&&typeof col==="object").map((col,idx)=>{
+  const rawId=String(col.id||"").trim()||`col_${idx+1}`;
+  const id=seenColIds.has(rawId)?`${rawId}_${idx+1}`:rawId;
+  seenColIds.add(id);
+  const name=String(col.name||"").trim().slice(0,40)||"Untitled Collection";
+  const cSeen=new Set();
+  const restaurantIds=(Array.isArray(col.restaurantIds)?col.restaurantIds:[]).map(Number).filter(rid=>Number.isInteger(rid)&&savedSet.has(rid)&&!cSeen.has(rid)&&cSeen.add(rid));
+  return{id,name,restaurantIds};
+ });
+ return{ids:u.savedIds,collections:u.collections};
+}
+function getUserSavedData(){
+ const u=U();
+ if(!u)return null;
+ const prevSnapshot=JSON.stringify({savedIds:u.savedIds,collections:u.collections});
+ const store=normalizeSavedStore(u);
+ const nextSnapshot=JSON.stringify({savedIds:u.savedIds,collections:u.collections});
+ if(prevSnapshot!==nextSnapshot)sv("nomo_users",users);
+ return store;
+}
+function isRestaurantSaved(id){
+ const u=U();
+ if(!u)return false;
+ return normalizeSavedStore(u).ids.includes(Number(id));
+}
+function toggleSaveRestaurant(id,opts={}){
+ const u=U();
+ if(!u){if(!opts.silent)auth("in","c");return false}
+ const rid=Number(id);
+ if(!Number.isInteger(rid)||!R[rid])return false;
+ const store=normalizeSavedStore(u);
+ const idx=store.ids.indexOf(rid);
+ let savedNow=false;
+ if(idx>=0){
+  store.ids.splice(idx,1);
+  store.collections.forEach(col=>{col.restaurantIds=col.restaurantIds.filter(x=>x!==rid)});
+  savedNow=false;
+  if(!opts.silent)toast("Removed from saved restaurants");
+ }else{
+  store.ids.unshift(rid);
+  savedNow=true;
+  if(!opts.silent)toast("Saved to your restaurants");
+ }
+ sv("nomo_users",users);
+ if(!opts.skipRefresh){
+  if($("v-explore"))explore();
+  if($("v-menu")?.firstElementChild)menuPage();
+  if($("v-settings"))renderSavedPanel();
+ }
+ return savedNow;
+}
+function createUserCollection(rawName){
+ const u=U();
+ if(!u){auth("in","c");return{ok:false,error:"Sign in to create a collection."}}
+ const name=String(rawName||"").trim().replace(/\s+/g," ");
+ if(!name)return{ok:false,error:"Enter a collection name."};
+ if(name.length>40)return{ok:false,error:"Collection name must be 40 characters or fewer."};
+ const store=normalizeSavedStore(u);
+ if(store.collections.some(c=>c.name.toLowerCase()===name.toLowerCase()))return{ok:false,error:"You already have a collection with that name."};
+ const col={id:"col_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),name,restaurantIds:[]};
+ store.collections.push(col);
+ sv("nomo_users",users);
+ toast(`Created "${name}"`);
+ return{ok:true,collection:col};
+}
+function renameUserCollection(colId,rawName){
+ const u=U();
+ if(!u)return{ok:false,error:"Sign in first."};
+ const name=String(rawName||"").trim().replace(/\s+/g," ");
+ if(!name)return{ok:false,error:"Enter a new collection name."};
+ if(name.length>40)return{ok:false,error:"Collection name must be 40 characters or fewer."};
+ const store=normalizeSavedStore(u);
+ const col=store.collections.find(c=>c.id===colId);
+ if(!col)return{ok:false,error:"Collection not found."};
+ if(store.collections.some(c=>c.id!==colId&&c.name.toLowerCase()===name.toLowerCase()))return{ok:false,error:"Another collection already uses that name."};
+ col.name=name;
+ sv("nomo_users",users);
+ toast(`Renamed to "${name}"`);
+ return{ok:true,collection:col};
+}
+function deleteUserCollection(colId){
+ const u=U();
+ if(!u)return{ok:false,error:"Sign in first."};
+ const store=normalizeSavedStore(u);
+ const idx=store.collections.findIndex(c=>c.id===colId);
+ if(idx<0)return{ok:false,error:"Collection not found."};
+ const removedName=store.collections[idx].name;
+ store.collections.splice(idx,1);
+ if(savedCollectionFilter===colId)savedCollectionFilter="All";
+ sv("nomo_users",users);
+ toast(`Deleted "${removedName}" — saved restaurants stay in your list`);
+ return{ok:true};
+}
+function setRestaurantInCollection(colId,restaurantId,shouldInclude){
+ const u=U();
+ if(!u){auth("in","c");return{ok:false,error:"Sign in first."}}
+ const rid=Number(restaurantId);
+ if(!Number.isInteger(rid)||!R[rid])return{ok:false,error:"Restaurant not found."};
+ const store=normalizeSavedStore(u);
+ const col=store.collections.find(c=>c.id===colId);
+ if(!col)return{ok:false,error:"Collection not found."};
+ if(shouldInclude){
+  if(!store.ids.includes(rid))store.ids.unshift(rid);
+  if(!col.restaurantIds.includes(rid))col.restaurantIds.push(rid);
+  sv("nomo_users",users);
+  toast(`Added ${R[rid].n} to "${col.name}"`);
+ }else{
+  col.restaurantIds=col.restaurantIds.filter(x=>x!==rid);
+  sv("nomo_users",users);
+  toast(`Removed ${R[rid].n} from "${col.name}"`);
+ }
+ return{ok:true};
+}
+function ensureSavedCollectionDialog(){
+ let dlg=$("saved-col-dialog");
+ if(!dlg){
+  dlg=document.createElement("dialog");
+  dlg.id="saved-col-dialog";
+  dlg.className="saved-dialog";
+  dlg.innerHTML=`<header class="saved-dialog-head"><span class="saved-kicker">PERSONAL COLLECTIONS</span><h2 id="saved-dlg-title">Organize restaurant</h2><p id="saved-dlg-sub"></p></header><div id="saved-dlg-body"></div><p class="err" id="saved-dlg-err" role="alert"></p><div class="saved-dialog-actions"><button class="btn" id="saved-dlg-primary" type="button">Save</button><button class="btn o" id="saved-dlg-close" type="button">Close</button></div>`;
+  document.body.appendChild(dlg);
+  $("saved-dlg-close").onclick=()=>dlg.close();
+ }
+ return dlg;
+}
+function openCollectionMembershipDialog(restaurantId){
+ const u=U();
+ if(!u)return auth("in","c");
+ const rid=Number(restaurantId);
+ const r=R[rid];
+ if(!r)return;
+ if(!isRestaurantSaved(rid))toggleSaveRestaurant(rid,{silent:true,skipRefresh:true});
+ const store=normalizeSavedStore(u);
+ const dlg=ensureSavedCollectionDialog();
+ $("saved-dlg-err").textContent="";
+ $("saved-dlg-title").textContent=r.n;
+ $("saved-dlg-sub").textContent=`Choose which personal collections include ${r.n} (${r.city}, NC).`;
+ $("saved-dlg-body").innerHTML=`<div class="saved-checklist">${store.collections.length?store.collections.map(col=>{const checked=col.restaurantIds.includes(rid);return`<label class="saved-check-row"><input type="checkbox" data-col-toggle="${esc(col.id)}" ${checked?"checked":""}><span>${esc(col.name)}</span><small>${col.restaurantIds.length}</small></label>`}).join(""):`<p class="saved-empty-inline">No collections yet. Create one below to start grouping saved spots.</p>`}</div><div class="saved-inline-create"><label for="saved-quick-col-name">New collection</label><div class="saved-inline-row"><input id="saved-quick-col-name" type="text" maxlength="40" placeholder="e.g., Date night or Try later"><button class="btn sm-btn" id="saved-quick-col-btn" type="button">Add</button></div></div>`;
+ $("saved-dlg-body").querySelectorAll("[data-col-toggle]").forEach(cb=>{
+  const applyToggle=()=>{
+   $("saved-dlg-err").textContent="";
+   setRestaurantInCollection(cb.dataset.colToggle,rid,cb.checked);
+   if($("v-explore"))explore();
+   if($("v-menu")?.firstElementChild)menuPage();
+   if($("v-settings"))renderSavedPanel();
+  };
+  cb.addEventListener("change",applyToggle);
+ });
+ $("saved-quick-col-btn").onclick=()=>{
+  const inp=$("saved-quick-col-name");
+  const resCreate=createUserCollection(inp.value);
+  if(!resCreate.ok){$("saved-dlg-err").textContent=resCreate.error;return}
+  setRestaurantInCollection(resCreate.collection.id,rid,true);
+  if($("v-explore"))explore();
+  if($("v-menu")?.firstElementChild)menuPage();
+  if($("v-settings"))renderSavedPanel();
+  openCollectionMembershipDialog(rid);
+ };
+ $("saved-dlg-primary").textContent="Done";
+ $("saved-dlg-primary").onclick=()=>dlg.close();
+ if(!dlg.open)dlg.showModal();
+}
+function openCollectionEditorDialog(modeType,colId=null){
+ const u=U();
+ if(!u)return auth("in","c");
+ const store=normalizeSavedStore(u);
+ const existing=colId?store.collections.find(c=>c.id===colId):null;
+ const dlg=ensureSavedCollectionDialog();
+ $("saved-dlg-err").textContent="";
+ $("saved-dlg-title").textContent=modeType==="rename"?"Rename collection":"New collection";
+ $("saved-dlg-sub").textContent=modeType==="rename"?`Update the name for "${existing?.name||""}".`:"Create a personal list like “Date night” or “Try later”.";
+ $("saved-dlg-body").innerHTML=`<div class="saved-field"><label for="saved-col-input">Collection name</label><input id="saved-col-input" type="text" maxlength="40" value="${existing?esc(existing.name):""}" placeholder="e.g., Date night"></div>`;
+ $("saved-dlg-primary").textContent=modeType==="rename"?"Save name":"Create collection";
+ $("saved-dlg-primary").onclick=()=>{
+  const val=$("saved-col-input").value;
+  const result=modeType==="rename"?renameUserCollection(colId,val):createUserCollection(val);
+  if(!result.ok){$("saved-dlg-err").textContent=result.error;return}
+  if(modeType==="rename")savedActiveCollectionId=null;
+  dlg.close();
+  renderSavedPanel();
+ };
+ if(!dlg.open)dlg.showModal();
+ $("saved-col-input")?.focus();
+}
+function renderSavedPanel(){
+ const host=$("saved-panel");
+ if(!host)return;
+ const u=U();
+ if(!u){
+  host.innerHTML=`<div class="saved-card-box"><span class="settings-kicker">SAVED & COLLECTIONS</span><h2>Your saved spots live in your account</h2><p class="sub">Sign in to bookmark restaurants and organize personal collections.</p><button class="btn" type="button" onclick="auth('in','c')">Sign in to view saved spots</button></div>`;
+  return;
+ }
+ const store=normalizeSavedStore(u);
+ const savedRestaurants=store.ids.map(id=>R[id]).filter(Boolean);
+ const activeCol=savedActiveCollectionId?store.collections.find(c=>c.id===savedActiveCollectionId)||null:null;
+ const filteredList=savedCollectionFilter==="All"?savedRestaurants:savedRestaurants.filter(r=>{const col=store.collections.find(c=>c.id===savedCollectionFilter);return col?col.restaurantIds.includes(r.id):false});
+ host.innerHTML=`<div class="saved-card-box" id="saved-restaurants-section"><div class="saved-section-top"><div><span class="settings-kicker">BOOKMARKED PLACES</span><h2>Saved restaurants <span class="saved-count-pill">${savedRestaurants.length}</span></h2><p class="sub">All restaurants you have saved stay here even if a collection is deleted.</p></div><button class="btn" id="saved-new-col-btn" type="button">+ New collection</button></div>
+ <div class="saved-collections-bar" aria-label="Personal collections"><button class="chip ${savedCollectionFilter==="All"?"on":""}" type="button" data-saved-filter="All">All saved (${savedRestaurants.length})</button>${store.collections.map(col=>`<div class="saved-col-pill-wrap"><button class="chip ${savedCollectionFilter===col.id?"on":""}" type="button" data-saved-filter="${esc(col.id)}">${esc(col.name)} (${col.restaurantIds.length})</button><button class="saved-col-manage" type="button" data-col-manage="${esc(col.id)}" aria-label="Manage ${esc(col.name)}">Manage</button></div>`).join("")}</div>
+ ${activeCol?`<div class="saved-col-drawer" id="saved-col-drawer"><div class="saved-col-drawer-head"><div><span class="settings-kicker">COLLECTION DETAILS</span><h3>${esc(activeCol.name)} <small>(${activeCol.restaurantIds.length} saved)</small></h3></div><div class="saved-col-drawer-actions"><button class="btn sm-btn" type="button" data-col-rename="${esc(activeCol.id)}">Rename</button><button class="btn o sm-btn" type="button" data-col-delete="${esc(activeCol.id)}">Delete collection</button><button class="btn o sm-btn" type="button" id="saved-col-close-drawer">Close</button></div></div><div class="saved-col-items">${activeCol.restaurantIds.length?activeCol.restaurantIds.map(rid=>R[rid]).filter(Boolean).map(r=>`<div class="saved-col-member"><span><b>${esc(r.n)}</b> · ${esc(r.city)}, NC</span><button class="saved-link-btn" type="button" data-col-remove-rid="${r.id}" data-col-id="${esc(activeCol.id)}">Remove from list</button></div>`).join(""):`<p class="sub">No restaurants in "${esc(activeCol.name)}" yet. Use "Collections" on any saved restaurant below to add places.</p>`}</div></div>`:""}
+ <div class="saved-list-grid" id="saved-list-grid">${filteredList.length?filteredList.map(r=>{const colsForR=store.collections.filter(c=>c.restaurantIds.includes(r.id));return`<article class="saved-item-card" data-saved-rid="${r.id}"><div class="saved-item-main"><div class="saved-item-title-row"><h3><a href="menu.html?id=${r.id}">${esc(r.n)}</a></h3><span class="tag">${esc(r.c)}</span></div><p class="rest-meta">${esc(r.city)}, NC · ${esc(r.a)} · ${r.p} · ★ ${r.s}</p><div class="saved-item-cols">${colsForR.length?colsForR.map(c=>`<span class="saved-col-tag">${esc(c.name)}</span>`).join(""):`<span class="saved-unassigned">Not in a collection yet</span>`}</div></div><div class="saved-item-actions"><button class="btn o sm-btn" type="button" data-saved-cols="${r.id}">Collections</button><button class="btn o sm-btn" type="button" data-saved-unsave="${r.id}">Unsave</button></div></article>`}).join(""):savedRestaurants.length?`<div class="saved-empty"><p>No saved restaurants in this collection yet.</p><button class="btn o sm-btn" type="button" data-saved-filter="All">Show all saved restaurants</button></div>`:`<div class="saved-empty"><p>You haven't saved any restaurants yet.</p><a class="btn sm-btn" href="explore.html" style="text-decoration:none">Explore restaurants</a></div>`}</div></div>`;
+ $("saved-new-col-btn")?.addEventListener("click",()=>openCollectionEditorDialog("create"));
+ host.querySelectorAll("[data-saved-filter]").forEach(btn=>{btn.onclick=()=>{savedCollectionFilter=btn.dataset.savedFilter;renderSavedPanel()}});
+ host.querySelectorAll("[data-col-manage]").forEach(btn=>{btn.onclick=()=>{const targetId=btn.dataset.colManage;savedActiveCollectionId=savedActiveCollectionId===targetId?null:targetId;renderSavedPanel()}});
+ $("saved-col-close-drawer")?.addEventListener("click",()=>{savedActiveCollectionId=null;renderSavedPanel()});
+ host.querySelectorAll("[data-col-rename]").forEach(btn=>{btn.onclick=()=>openCollectionEditorDialog("rename",btn.dataset.colRename)});
+ host.querySelectorAll("[data-col-delete]").forEach(btn=>{btn.onclick=()=>{deleteUserCollection(btn.dataset.colDelete);if(savedActiveCollectionId===btn.dataset.colDelete)savedActiveCollectionId=null;renderSavedPanel()}});
+ host.querySelectorAll("[data-col-remove-rid]").forEach(btn=>{btn.onclick=()=>{setRestaurantInCollection(btn.dataset.colId,+btn.dataset.colRemoveRid,false);renderSavedPanel()}});
+ host.querySelectorAll("[data-saved-cols]").forEach(btn=>{btn.onclick=()=>openCollectionMembershipDialog(+btn.dataset.savedCols)});
+ host.querySelectorAll("[data-saved-unsave]").forEach(btn=>{btn.onclick=()=>toggleSaveRestaurant(+btn.dataset.savedUnsave)});
+}
 
 /* scroll-driven food ring */
 const ring=$("ring");
