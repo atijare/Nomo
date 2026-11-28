@@ -47,3 +47,25 @@ test("keeps the shortlist when search hides a selected restaurant", async ({ pag
   await search.clear();
   await expect(compare).toBeChecked();
 });
+
+test("clears the shortlist even when search hides all selected restaurants", async ({ page }) => {
+  const controls = page.getByRole("checkbox", { name: /^Compare / });
+  const clear = page.getByRole("button", { name: "Clear comparison" });
+  const search = page.getByRole("searchbox", { name: "Search restaurants" });
+  const status = page.locator("#compare-status");
+
+  await expect(clear).toBeHidden();
+  for (let index = 0; index < 3; index++) {
+    await controls.nth(index).check();
+  }
+  await search.fill("no matching restaurant");
+  await expect(controls).toHaveCount(0);
+  await clear.click();
+  await expect(clear).toBeHidden();
+  await expect(status).toHaveText("Select up to 3 restaurants to compare.");
+  await expect(status).toBeFocused();
+
+  await search.clear();
+  await expect(page.locator("[data-compare-id]:checked")).toHaveCount(0);
+  await expect(controls.nth(3)).toBeEnabled();
+});
