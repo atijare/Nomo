@@ -1,8 +1,8 @@
 const comparisonLimit = 3;
 const comparisonSelection = new Set();
 
-function comparisonButton(restaurant) {
- return `<button type="button" class="chip compare-button" data-compare-id="${restaurant.id}" aria-label="Compare ${esc(restaurant.n)}">Compare</button>`;
+function comparisonControl(restaurant) {
+ return `<label class="compare-option"><input type="checkbox" data-compare-id="${restaurant.id}" aria-label="Compare ${esc(restaurant.n)}"> Compare</label>`;
 }
 
 function renderComparisonSelection() {
@@ -10,19 +10,17 @@ function renderComparisonSelection() {
  $("compare-status").textContent = selected.length
   ? `${selected.length} of ${comparisonLimit} restaurants selected: ${selected.join(", ")}`
   : `Select up to ${comparisonLimit} restaurants to compare.`;
- $("rg").querySelectorAll("[data-compare-id]").forEach(button => {
-  const pressed = comparisonSelection.has(Number(button.dataset.compareId));
-  button.setAttribute("aria-pressed", String(pressed));
-  button.classList.toggle("on", pressed);
-  button.disabled = !pressed && comparisonSelection.size >= comparisonLimit;
+ $("rg").querySelectorAll("[data-compare-id]").forEach(input => {
+  input.checked = comparisonSelection.has(Number(input.dataset.compareId));
+  input.disabled = !input.checked && comparisonSelection.size >= comparisonLimit;
  });
 }
 
-$("rg").addEventListener("click", event => {
- const button = event.target.closest("[data-compare-id]");
- if (!button) return;
- const id = Number(button.dataset.compareId);
- if (comparisonSelection.has(id)) {
+$("rg").addEventListener("change", event => {
+ const input = event.target.closest("[data-compare-id]");
+ if (!input) return;
+ const id = Number(input.dataset.compareId);
+ if (!input.checked) {
   comparisonSelection.delete(id);
  } else if (comparisonSelection.size < comparisonLimit) {
   comparisonSelection.add(id);
