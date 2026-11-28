@@ -10,11 +10,18 @@ function renderComparisonSelection() {
  $("compare-status").textContent = selected.length
   ? `${selected.length} of ${comparisonLimit} restaurants selected: ${selected.join(", ")}`
   : `Select up to ${comparisonLimit} restaurants to compare.`;
+ $("compare-clear").hidden = selected.length === 0;
  $("rg").querySelectorAll("[data-compare-id]").forEach(input => {
   input.checked = comparisonSelection.has(Number(input.dataset.compareId));
   input.disabled = !input.checked && comparisonSelection.size >= comparisonLimit;
  });
 }
+
+$("compare-clear").addEventListener("click", () => {
+ comparisonSelection.clear();
+ renderComparisonSelection();
+ $("compare-status").focus();
+});
 
 $("rg").addEventListener("change", event => {
  const input = event.target.closest("[data-compare-id]");
