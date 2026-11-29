@@ -74,3 +74,26 @@ Each restaurant card renders:
 * Average diner star rating (★) and price bracket (``$`` to ``$$``).
 * A green **Visited** badge if the diner's passport already contains a stamp from this restaurant.
 * Hover animations with subtle transforms and drop shadows.
+
+Restaurant Comparison
+---------------------
+
+Select up to three Compare checkboxes on Explore to see cuisine, price range,
+rating, location, and hours side by side. Selections stay in place while you
+search or filter. Use Remove in the table or Clear comparison to update the
+shortlist. Missing catalog fields are marked Unavailable. The current catalog
+does not supply opening hours.
+
+Project 3 comparison M0
+~~~~~~~~~~~~~~~~~~~~~~
+
+A diner can compare three catalog restaurants on one page without opening any
+restaurant menus. The Playwright scenario selects three named restaurants using
+search, checks their displayed catalog values, and records the restaurant
+column count and menu navigation count in the ``comparison-m0`` attachment.
+The target is three restaurant columns and zero menu navigations. This uses the
+bundled Nomo catalog.
+
+.. code-block:: console
+
+   npm test -- tests/restaurant-comparison.spec.js --grep M0 --reporter json
