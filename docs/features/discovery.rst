@@ -85,7 +85,7 @@ shortlist. Missing catalog fields are marked Unavailable. The current catalog
 does not supply opening hours.
 
 Project 3 comparison M0
-~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 A diner can compare three catalog restaurants on one page without opening any
 restaurant menus. The Playwright scenario selects three named restaurants using
