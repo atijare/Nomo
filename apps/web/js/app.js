@@ -627,6 +627,7 @@ function passport(){const u=U(),v=$("v-passport");
  <div id="bkroot">${bookHtml(u,true)}</div>
  </section><section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">YOUR NEXT MILESTONE</span><h2>Food roadmap</h2><p>${nx?`${nx[1]-n} more stamp${nx[1]-n>1?"s":""} to reach ${nx[0]}.`:"You completed the expedition."}</p></div>
  <div class="prog"><i style="width:${n/25*100}%"></i></div><div class="lv">${LV.map((l,k)=>`<div class="${k<i?"done":k===i?"now":""}"><b>${l[0]}</b><br><small>${l[1]} stamps</small></div>`).join("")}</div></section>
+ ${passportProgressHtml(u.st,R,LV[LV.length-1][1])}
  <section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">THE NEXT TABLE</span><h2>Reservations</h2><p>Your upcoming and recent plans.</p></div>${my.length?my.map(x=>`<div class="rv"><b>${esc(x.rn)}</b><span>${esc(x.date)}, ${esc(x.t)} · party of ${x.sz}</span></div>`).join(""):'<p class="sub">No reservations yet. Open a restaurant menu and tap Reserve a table.</p>'}</section></div>`}
 
 /* community */
