@@ -306,10 +306,36 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* Prototype storage only. Replace with FastAPI auth (hashed passwords, JWT) + MongoDB in production. */
 let users=ld("nomo_users",{}),rests=ld("nomo_rests",{}),res=ld("nomo_res",[]),cart=ld("nomo_cart",{rid:null,items:{}}),me=ld("nomo_me",null),rme=ld("nomo_rme",null),cuisine="All",city="All",cur=null,mode="in",tt;
-let posts=ld("nomo_posts",[
-{id:1,u:"Priya S.",r:"Tiffin Trails",d:"Masala Dosa",t:"Crackly edges and the chutneys are unreal.",by:[],b:14,re:[{u:"Marcus",t:"Adding this to my roadmap."}]},
-{id:2,u:"Marcus T.",r:"Habesha Feast",d:"Kitfo",t:"Ask for it mild first. Worth the detour.",by:[],b:9,re:[]},
-{id:3,u:"Jules A.",r:"Ramen Kaze",d:"Tonkotsu Ramen",t:"Broth tastes like it simmered for days.",by:[],b:21,re:[]}]);
+
+const DEFAULT_POSTS=[
+{id:1,u:"Priya S.",r:"Tiffin Trails",d:"Masala Dosa",t:"Crackly edges and the chutneys are unreal.",by:[],b:14,ts:1700000001000,re:[{u:"Marcus",t:"Adding this to my roadmap."}]},
+{id:2,u:"Marcus T.",r:"Habesha Feast",d:"Kitfo",t:"Ask for it mild first. Worth the detour.",by:[],b:9,ts:1700000002000,re:[]},
+{id:3,u:"Jules A.",r:"Ramen Kaze",d:"Tonkotsu Ramen",t:"Broth tastes like it simmered for days.",by:[],b:21,ts:1700000003000,re:[]}];
+let postsError=null;
+function loadPosts(){
+ try{
+  const raw=localStorage.getItem("nomo_posts");
+  if(raw===null)return structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));
+  const parsed=JSON.parse(raw);
+  if(!Array.isArray(parsed))throw new Error("Invalid community notes format.");
+  postsError=null;
+  return parsed;
+ }catch(err){
+  postsError="We couldn't load saved community notes. Your stored feed data may be corrupted.";
+  return [];
+ }
+}
+function savePosts(nextPosts){
+ try{
+  localStorage.setItem("nomo_posts",JSON.stringify(nextPosts));
+  postsError=null;
+  return true;
+ }catch(err){
+  postsError="We couldn't save your changes to local storage.";
+  return false;
+ }
+}
+let posts=loadPosts();
 const U=()=>me&&users[me],toast=m=>{const t=$("ts");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),2600)};
 const lvl=n=>LV.reduce((a,l,k)=>n>=l[1]?k:a,-1);
 async function hash(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return btoa(s)}}
