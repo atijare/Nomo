@@ -192,4 +192,24 @@ test.describe("shopping and community", () => {
     await expect(page.locator("#pg")).not.toContainText("Tiramisu");
     await expect(page.locator("#ts")).toHaveText("Note deleted");
   });
+  test("allows a logged-in user to report a note once and stores the report", async ({ page }) => {
+    const reporterEmail = await createCustomer(page, "reporter");
+    await page.goto("/community.html");
+
+    await page.getByRole("button", { name: /report masala dosa recommendation/i }).click();
+    await page.getByLabel("Reason for flagging").selectOption("Spam or promotional");
+    await page.getByRole("button", { name: /submit report/i }).click();
+
+    await expect(page.locator("#ts")).toHaveText("Report submitted");
+    const reportedBtn = page.getByRole("button", { name: /reported masala dosa recommendation/i });
+    await expect(reportedBtn).toBeDisabled();
+
+    const storedReports = await page.evaluate(() => JSON.parse(localStorage.getItem("nomo_reports") || "[]"));
+    expect(storedReports).toHaveLength(1);
+    expect(storedReports[0]).toMatchObject({
+      postId: 1,
+      reporter: reporterEmail,
+      reason: "Spam or promotional",
+    });
+  });
 });
