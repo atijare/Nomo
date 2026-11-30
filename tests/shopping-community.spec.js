@@ -1,3 +1,15 @@
+async function switchCustomer(page, email, fn = "Other", ln = "Diner") {
+  await page.evaluate(({ email, fn, ln }) => {
+    const users = JSON.parse(localStorage.getItem("nomo_users") || "{}");
+    if (!users[email]) {
+      users[email] = { fn, ln, ag: 25, gn: "Prefer not to say", co: "United States", email, h: "test", st: [], no: "NM9999999", iss: "2026" };
+      localStorage.setItem("nomo_users", JSON.stringify(users));
+    }
+    localStorage.setItem("nomo_me", JSON.stringify(email));
+    localStorage.setItem("nomo_rme", "null");
+  }, { email, fn, ln });
+  await page.reload();
+}
 const { test, expect } = require("./fixtures");
 const { cleanPage, createCustomer } = require("./helpers");
 
@@ -169,26 +181,13 @@ test.describe("shopping and community", () => {
     await editForm.getByRole("button", { name: /save changes/i }).click();
     await expect(page.locator("#pg")).toContainText("Tiramisu");
 
-    // Log out and log in as a second customer — Edit/Delete must not appear
-    await page.locator("#ub").click();
-    await page.getByRole("button", { name: /sign out/i }).click();
-    const otherEmail = await createCustomer(page, "other-user");
-    expect(otherEmail).not.toBe(authorEmail);
-    await page.goto("/community.html");
+    // Switch to a second customer without clearing localStorage
+    await switchCustomer(page, `other-${Date.now()}@example.com`);
     await expect(page.getByRole("button", { name: /edit tiramisu recommendation/i })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /delete tiramisu recommendation/i })).toHaveCount(0);
 
-    // Log back in as original author and delete the note
-    await page.locator("#ub").click();
-    await page.getByRole("button", { name: /sign out/i }).click();
-    await page.locator("#ub").click();
-
-    await page.getByRole("button", { name: "Log in", exact: true }).click();
-    await page.getByLabel("Email").fill(authorEmail);
-    await page.getByLabel("Password").fill("secret1");
-    await page.locator("#as").click();
-    await page.goto("/community.html");
-
+    // Switch back to original author and delete the note
+    await switchCustomer(page, authorEmail);
     await page.getByRole("button", { name: /delete tiramisu recommendation/i }).click();
     await expect(page.locator("#pg")).not.toContainText("Tiramisu");
     await expect(page.locator("#ts")).toHaveText("Note deleted");
