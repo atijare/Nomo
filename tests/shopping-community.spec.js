@@ -131,4 +131,19 @@ test.describe("shopping and community", () => {
     await page.getByRole("button", { name: /restore default notes/i }).click();
     await expect(page.locator("#pg")).toContainText("Masala Dosa");
   });
+  test("sorts community notes by newest, oldest, and most appreciated", async ({ page }) => {
+    await cleanPage(page, "/community.html");
+    const sort = page.getByLabel("Sort community notes");
+
+    // Default: newest first (seeded post 3: Tonkotsu Ramen has newest ts)
+    await expect(page.locator("#pg article h3").first()).toHaveText("Tonkotsu Ramen");
+
+    // Oldest first (seeded post 1: Masala Dosa)
+    await sort.selectOption("oldest");
+    await expect(page.locator("#pg article h3").first()).toHaveText("Masala Dosa");
+
+    // Most appreciated (Tonkotsu Ramen has 21 likes vs 14 and 9)
+    await sort.selectOption("liked");
+    await expect(page.locator("#pg article h3").first()).toHaveText("Tonkotsu Ramen");
+  });
 });
