@@ -338,6 +338,9 @@ function savePosts(nextPosts){
 let posts=loadPosts();
 let postSort="newest";
 let editingPostId=null;
+let reportingPostId=null;
+let reports=ld("nomo_reports",[]);
+const saveReports=next=>{reports=next;sv("nomo_reports",reports)};
 function sortPosts(list){
  const copy=[...list];
  const stamp=(p,fallback)=>typeof p.ts==="number"?p.ts:(typeof p.id==="number"?p.id:fallback);
@@ -682,10 +685,12 @@ function community(){const u=U(),feed=$("pg");if(!feed)return;
   return;
  }
 
- feed.innerHTML=sortPosts(posts).map((p,index)=>{
+feed.innerHTML=sortPosts(posts).map((p,index)=>{
   const on=me&&p.by.includes(me);
   const isAuthor=Boolean(me&&p.authorEmail&&p.authorEmail===me);
   const isEditing=isAuthor&&editingPostId===p.id;
+  const alreadyReported=Boolean(me&&reports.some(rep=>rep.postId===p.id&&rep.reporter===me));
+  const isReporting=Boolean(me&&!isAuthor&&reportingPostId===p.id);
   const r=R.find(x=>x.n===p.r);
   const dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0;
   const photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900);
@@ -704,7 +709,27 @@ function community(){const u=U(),feed=$("pg");if(!feed)return;
   const authorBtns=isAuthor
    ?`<button class="sm" type="button" data-edit="${p.id}" aria-label="Edit ${esc(p.d)} recommendation">Edit</button><button class="sm danger" type="button" data-del="${p.id}" aria-label="Delete ${esc(p.d)} recommendation">Delete</button>`
    :"";
-  return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div>${bodyHtml}${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button>${authorBtns}</div></div></article>`;
+  const reportBtn=isAuthor
+   ?""
+   :`<button class="sm" type="button" data-report="${p.id}" ${alreadyReported?"disabled":""} aria-label="${alreadyReported?`Reported ${esc(p.d)} recommendation`:`Report ${esc(p.d)} recommendation`}">${alreadyReported?"Reported":"Report"}</button>`;
+  const reportFormHtml=isReporting
+   ?`<div class="community-report-form" data-report-form="${p.id}">
+      <div>
+       <label for="report-reason-${p.id}">Reason for flagging</label>
+       <select id="report-reason-${p.id}">
+        <option value="Spam or promotional">Spam or promotional</option>
+        <option value="Inappropriate content">Inappropriate content</option>
+        <option value="Misleading or inaccurate">Misleading or inaccurate</option>
+       </select>
+      </div>
+      <p class="community-report-note">Reports are saved locally for review (no moderator role exists in this prototype).</p>
+      <div class="community-edit-actions">
+       <button class="btn" type="button" data-submit-report="${p.id}">Submit report</button>
+       <button class="btn o" type="button" data-cancel-report="${p.id}">Cancel</button>
+      </div>
+     </div>`
+   :"";
+  return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div>${bodyHtml}${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button>${authorBtns}${reportBtn}</div>${reportFormHtml}</div></article>`;
  }).join("");
  feed.querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
 document.addEventListener("click",e=>{const t=e.target.closest("button")||e.target;
@@ -712,7 +737,36 @@ document.addEventListener("click",e=>{const t=e.target.closest("button")||e.targ
  if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",authorEmail:me,r:$("pr").value,d,t:x,by:[],b:0,ts:Date.now(),re:[]});savePosts(posts);community();toast("Posted")}
  if(t.dataset?.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);savePosts(posts);community()}
  if(t.dataset?.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});savePosts(posts);community()}}
-
+// 3. Inside `document.addEventListener("click", e => { ... })`, add the report handlers:
+ if(t.dataset?.report){
+  if(!me)return auth("in");
+  const id=Number(t.dataset.report);
+  const p=posts.find(x=>x.id===id);
+  if(!p||p.authorEmail===me)return;
+  if(reports.some(rep=>rep.postId===id&&rep.reporter===me))return toast("You already reported this note");
+  reportingPostId=id;
+  community();
+ }
+ if(t.dataset?.cancelReport){
+  reportingPostId=null;
+  community();
+ }
+ if(t.dataset?.submitReport){
+  if(!me)return auth("in");
+  const id=Number(t.dataset.submitReport);
+  const p=posts.find(x=>x.id===id);
+  if(!p||p.authorEmail===me)return;
+  if(reports.some(rep=>rep.postId===id&&rep.reporter===me)){
+   reportingPostId=null;
+   community();
+   return toast("You already reported this note");
+  }
+  const reason=$(`report-reason-${id}`)?.value||"Spam or promotional";
+  saveReports([...reports,{id:Date.now(),postId:id,reporter:me,reason,ts:Date.now()}]);
+  reportingPostId=null;
+  community();
+  toast("Report submitted");
+ }
  if(t.dataset?.edit){
   const p=posts.find(x=>x.id==t.dataset.edit);
   if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
