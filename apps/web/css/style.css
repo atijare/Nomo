@@ -244,6 +244,11 @@ dialog::backdrop{background:rgba(20,8,2,.6);backdrop-filter:blur(5px)}
 .community-edit-form input,.community-edit-form select,.community-edit-form textarea{border-radius:2px;padding:8px 10px;font-size:.92rem}
 .community-edit-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .community-post .sm.danger:hover{color:#b42318;background:rgba(180,35,24,.08)}
+.community-report-form{display:grid;gap:10px;margin:14px 0 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--red) 45%,var(--line));border-radius:4px;background:color-mix(in srgb,var(--bg) 70%,var(--card))}
+.community-report-form label{font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.community-report-form select{border-radius:2px;padding:8px 10px;font-size:.9rem}
+.community-report-note{margin:0;color:var(--mut);font-size:.76rem}
+.community-post .sm[disabled]{opacity:.6;cursor:default}
 
 .sm{border:2px solid var(--line);background:none;color:var(--ink);border-radius:99px;padding:5px 14px;font-weight:700}.sm.on{background:var(--button-bg);border-color:var(--button-bg);color:var(--button-ink)}
 .rep{border-left:3px solid var(--gold);padding-left:12px;margin:8px 0;color:var(--mut)}
