@@ -337,6 +337,7 @@ function savePosts(nextPosts){
 }
 let posts=loadPosts();
 let postSort="newest";
+let editingPostId=null;
 function sortPosts(list){
  const copy=[...list];
  const stamp=(p,fallback)=>typeof p.ts==="number"?p.ts:(typeof p.id==="number"?p.id:fallback);
@@ -680,13 +681,74 @@ function community(){const u=U(),feed=$("pg");if(!feed)return;
   feed.innerHTML=`<div class="community-state" role="status"><span class="community-kicker">QUIET AT THE TABLE</span><h3>No love notes yet.</h3><p>Be the first to share a memorable dish or neighborhood gem with the community.</p></div>`;
   return;
  }
- feed.innerHTML=sortPosts(posts).map((p,index)=>{const on=me&&p.by.includes(me),r=R.find(x=>x.n===p.r),dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0,photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900),initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div><h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button></div></div></article>`}).join("");
+
+ feed.innerHTML=sortPosts(posts).map((p,index)=>{
+  const on=me&&p.by.includes(me);
+  const isAuthor=Boolean(me&&p.authorEmail&&p.authorEmail===me);
+  const isEditing=isAuthor&&editingPostId===p.id;
+  const r=R.find(x=>x.n===p.r);
+  const dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0;
+  const photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900);
+  const initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");
+  const bodyHtml=isEditing
+   ?`<div class="community-edit-form" data-edit-form="${p.id}">
+      <div><label for="edit-r-${p.id}">The place</label><select id="edit-r-${p.id}">${R.map(rest=>`<option ${rest.n===p.r?"selected":""}>${esc(rest.n)}</option>`).join("")}</select></div>
+      <div><label for="edit-d-${p.id}">The dish</label><input id="edit-d-${p.id}" value="${esc(p.d)}"></div>
+      <div><label for="edit-t-${p.id}">The reason to go</label><textarea id="edit-t-${p.id}" rows="3">${esc(p.t)}</textarea></div>
+      <div class="community-edit-actions">
+       <button class="btn" type="button" data-save-edit="${p.id}">Save changes</button>
+       <button class="btn o" type="button" data-cancel-edit="${p.id}">Cancel</button>
+      </div>
+     </div>`
+   :`<h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>`;
+  const authorBtns=isAuthor
+   ?`<button class="sm" type="button" data-edit="${p.id}" aria-label="Edit ${esc(p.d)} recommendation">Edit</button><button class="sm danger" type="button" data-del="${p.id}" aria-label="Delete ${esc(p.d)} recommendation">Delete</button>`
+   :"";
+  return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div>${bodyHtml}${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button>${authorBtns}</div></div></article>`;
+ }).join("");
  feed.querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
 document.addEventListener("click",e=>{const t=e.target.closest("button")||e.target;
  if(t.id==="posts-reset"){posts=structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));savePosts(posts);community();toast("Default notes restored")}
  if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",authorEmail:me,r:$("pr").value,d,t:x,by:[],b:0,ts:Date.now(),re:[]});savePosts(posts);community();toast("Posted")}
  if(t.dataset?.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);savePosts(posts);community()}
  if(t.dataset?.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});savePosts(posts);community()}}});
+// 3. In the community click listener (`document.addEventListener("click", e => { ... })`), add handlers for edit, save, cancel, and delete:
+ if(t.dataset?.edit){
+  const p=posts.find(x=>x.id==t.dataset.edit);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
+  editingPostId=p.id;
+  community();
+ }
+ if(t.dataset?.cancelEdit){
+  editingPostId=null;
+  community();
+ }
+ if(t.dataset?.saveEdit){
+  const id=Number(t.dataset.saveEdit);
+  const p=posts.find(x=>x.id===id);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
+  const nextPlace=$(`edit-r-${id}`)?.value;
+  const nextDish=$(`edit-d-${id}`)?.value.trim();
+  const nextText=$(`edit-t-${id}`)?.value.trim();
+  if(!nextDish||!nextText)return toast("Add a dish and a short reason");
+  p.r=nextPlace;
+  p.d=nextDish;
+  p.t=nextText;
+  editingPostId=null;
+  savePosts(posts);
+  community();
+  toast("Note updated");
+ }
+ if(t.dataset?.del){
+  const id=Number(t.dataset.del);
+  const p=posts.find(x=>x.id===id);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can delete this note");
+  posts=posts.filter(x=>x.id!==id);
+  if(editingPostId===id)editingPostId=null;
+  savePosts(posts);
+  community();
+  toast("Note deleted");
+ }
 
 /* settings */
 function settings(){const u=U(),v=$("v-settings");if(!u){v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Sign in to review and update the details on your food passport.</p><button class="btn" onclick="auth('in')">Log in <span aria-hidden="true">→</span></button></header></div>`;return}
