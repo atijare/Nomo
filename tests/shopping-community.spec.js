@@ -146,4 +146,48 @@ test.describe("shopping and community", () => {
     await sort.selectOption("liked");
     await expect(page.locator("#pg article h3").first()).toHaveText("Tonkotsu Ramen");
   });
+  test("allows only the author to edit and delete their own note", async ({ page }) => {
+    const authorEmail = await createCustomer(page, "author");
+    await page.goto("/community.html");
+
+    // Seeded posts should not show Edit/Delete for this user
+    await expect(page.getByRole("button", { name: /edit masala dosa recommendation/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /delete masala dosa recommendation/i })).toHaveCount(0);
+
+    // Create a new note as author
+    await page.locator("#pd").fill("Cacio e Pepe");
+    await page.locator("#pt").fill("Silky peppery pasta.");
+    await page.getByRole("button", { name: /share your note/i }).click();
+
+    // Edit the note
+    await page.getByRole("button", { name: /edit cacio e pepe recommendation/i }).click();
+    await page.getByLabel("The dish").fill("Tiramisu");
+    await page.getByLabel("The reason to go").fill("Rich espresso and mascarpone.");
+    await page.getByRole("button", { name: /save changes/i }).click();
+    await expect(page.locator("#pg")).toContainText("Tiramisu");
+    await expect(page.locator("#pg")).toContainText("Rich espresso and mascarpone.");
+
+    // Log out and log in as a second customer — Edit/Delete must not appear
+    await page.locator("#ub").click();
+    await page.getByRole("button", { name: /sign out/i }).click();
+    const otherEmail = await createCustomer(page, "other-user");
+    expect(otherEmail).not.toBe(authorEmail);
+    await page.goto("/community.html");
+    await expect(page.getByRole("button", { name: /edit tiramisu recommendation/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /delete tiramisu recommendation/i })).toHaveCount(0);
+
+    // Log back in as original author and delete the note
+    await page.locator("#ub").click();
+    await page.getByRole("button", { name: /sign out/i }).click();
+    await page.locator("#ub").click();
+    await page.getByRole("button", { name: /log in/i }).click();
+    await page.getByLabel("Email").fill(authorEmail);
+    await page.getByLabel("Password").fill("secret1");
+    await page.locator("#as").click();
+    await page.goto("/community.html");
+
+    await page.getByRole("button", { name: /delete tiramisu recommendation/i }).click();
+    await expect(page.locator("#pg")).not.toContainText("Tiramisu");
+    await expect(page.locator("#ts")).toHaveText("Note deleted");
+  });
 });
