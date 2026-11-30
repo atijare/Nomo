@@ -336,6 +336,14 @@ function savePosts(nextPosts){
  }
 }
 let posts=loadPosts();
+let postSort="newest";
+function sortPosts(list){
+ const copy=[...list];
+ const stamp=(p,fallback)=>typeof p.ts==="number"?p.ts:(typeof p.id==="number"?p.id:fallback);
+ if(postSort==="oldest")return copy.sort((a,b)=>stamp(a,0)-stamp(b,0));
+ if(postSort==="liked")return copy.sort((a,b)=>((b.b||0)+(b.by?.length||0))-((a.b||0)+(a.by?.length||0)));
+ return copy.sort((a,b)=>stamp(b,0)-stamp(a,0));
+}
 const U=()=>me&&users[me],toast=m=>{const t=$("ts");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),2600)};
 const lvl=n=>LV.reduce((a,l,k)=>n>=l[1]?k:a,-1);
 async function hash(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return btoa(s)}}
@@ -576,6 +584,10 @@ document.addEventListener("change",e=>{
   history.replaceState(null,"",url);
   menuPage();
  }
+ else if(e.target.id==="post-sort"){
+  postSort=e.target.value;
+  community();
+ }
 });
 
 /* restaurant dashboard */
@@ -658,6 +670,7 @@ function passport(){const u=U(),v=$("v-passport");
 /* community */
 function community(){const u=U(),feed=$("pg");if(!feed)return;
  feed.setAttribute("aria-busy","false");
+                     const sortEl=$("post-sort");if(sortEl)sortEl.value=postSort;
  $("comp").innerHTML=u?`<div class="compose-heading"><span class="community-kicker">YOUR TASTE, YOUR WORDS</span><h2>Leave a little love note.</h2><p>Tell the next food explorer what made the meal memorable.</p></div><div class="compose-fields"><div><label for="pr">The place</label><select id="pr">${R.map(r=>`<option>${esc(r.n)}</option>`).join("")}</select></div><div><label for="pd">The dish</label><input id="pd" placeholder="What did you order?"></div><div class="compose-note"><label for="pt">The reason to go</label><textarea id="pt" rows="3" placeholder="A flavor, a moment, a detail you still think about…"></textarea></div></div><div class="compose-footer"><span>GOOD RECOMMENDATIONS DESERVE TO BE SHARED.</span><button class="btn" id="pb">Share your note <span aria-hidden="true">→</span></button></div>`:`<div class="compose-heading"><span class="community-kicker">PULL UP A CHAIR</span><h2>Good finds are better shared.</h2><p>Join the table to leave a recommendation, reply to a fellow explorer or save a favorite with a like.</p><button class="btn" onclick="auth('in')">Log in to join the table <span aria-hidden="true">→</span></button></div>`;
  if(postsError){
   feed.innerHTML=`<div class="community-state is-error" role="alert"><span class="community-kicker">FEED UNAVAILABLE</span><h3>Something went wrong loading notes.</h3><p>${esc(postsError)}</p><button class="btn o" id="posts-reset" type="button">Restore default notes</button></div>`;
@@ -667,7 +680,7 @@ function community(){const u=U(),feed=$("pg");if(!feed)return;
   feed.innerHTML=`<div class="community-state" role="status"><span class="community-kicker">QUIET AT THE TABLE</span><h3>No love notes yet.</h3><p>Be the first to share a memorable dish or neighborhood gem with the community.</p></div>`;
   return;
  }
- feed.innerHTML=posts.map((p,index)=>{const on=me&&p.by.includes(me),r=R.find(x=>x.n===p.r),dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0,photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900),initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div><h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button></div></div></article>`}).join("");
+ feed.innerHTML=sortPosts(posts).map((p,index)=>{const on=me&&p.by.includes(me),r=R.find(x=>x.n===p.r),dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0,photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900),initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div><h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button></div></div></article>`}).join("");
  feed.querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
 document.addEventListener("click",e=>{const t=e.target.closest("button")||e.target;
  if(t.id==="posts-reset"){posts=structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));savePosts(posts);community();toast("Default notes restored")}
