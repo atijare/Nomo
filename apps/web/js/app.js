@@ -711,8 +711,8 @@ document.addEventListener("click",e=>{const t=e.target.closest("button")||e.targ
  if(t.id==="posts-reset"){posts=structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));savePosts(posts);community();toast("Default notes restored")}
  if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",authorEmail:me,r:$("pr").value,d,t:x,by:[],b:0,ts:Date.now(),re:[]});savePosts(posts);community();toast("Posted")}
  if(t.dataset?.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);savePosts(posts);community()}
- if(t.dataset?.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});savePosts(posts);community()}}});
-// 3. In the community click listener (`document.addEventListener("click", e => { ... })`), add handlers for edit, save, cancel, and delete:
+ if(t.dataset?.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});savePosts(posts);community()}}
+
  if(t.dataset?.edit){
   const p=posts.find(x=>x.id==t.dataset.edit);
   if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
@@ -749,6 +749,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button")||e.targ
   community();
   toast("Note deleted");
  }
+});
 
 /* settings */
 function settings(){const u=U(),v=$("v-settings");if(!u){v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Sign in to review and update the details on your food passport.</p><button class="btn" onclick="auth('in')">Log in <span aria-hidden="true">→</span></button></header></div>`;return}
