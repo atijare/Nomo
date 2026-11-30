@@ -182,7 +182,8 @@ test.describe("shopping and community", () => {
     await page.locator("#ub").click();
     await page.getByRole("button", { name: /sign out/i }).click();
     await page.locator("#ub").click();
-    await page.getByRole("button", { name: /log in/i }).click();
+
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.getByLabel("Email").fill(authorEmail);
     await page.getByLabel("Password").fill("secret1");
     await page.locator("#as").click();
