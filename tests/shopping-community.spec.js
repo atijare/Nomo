@@ -115,4 +115,20 @@ test.describe("shopping and community", () => {
     await page.getByRole("button", { name: /share your note/i }).click();
     await expect(page.getByRole("status")).toHaveText("Add a dish and a short reason");
   });
+
+  test("shows an empty state when there are no community notes", async ({ page }) => {
+    await cleanPage(page, "/community.html");
+    await page.evaluate(() => localStorage.setItem("nomo_posts", JSON.stringify([])));
+    await page.reload();
+    await expect(page.locator("#pg")).toContainText("No love notes yet.");
+  });
+
+  test("shows an error state and recovers when stored notes are invalid", async ({ page }) => {
+    await cleanPage(page, "/community.html");
+    await page.evaluate(() => localStorage.setItem("nomo_posts", "{bad-json"));
+    await page.reload();
+    await expect(page.getByRole("alert")).toContainText("Something went wrong loading notes.");
+    await page.getByRole("button", { name: /restore default notes/i }).click();
+    await expect(page.locator("#pg")).toContainText("Masala Dosa");
+  });
 });
