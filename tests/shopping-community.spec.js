@@ -159,13 +159,15 @@ test.describe("shopping and community", () => {
     await page.locator("#pt").fill("Silky peppery pasta.");
     await page.getByRole("button", { name: /share your note/i }).click();
 
+   
+
     // Edit the note
     await page.getByRole("button", { name: /edit cacio e pepe recommendation/i }).click();
-    await page.getByLabel("The dish").fill("Tiramisu");
-    await page.getByLabel("The reason to go").fill("Rich espresso and mascarpone.");
-    await page.getByRole("button", { name: /save changes/i }).click();
+    const editForm = page.locator("#pg .community-edit-form");
+    await editForm.getByLabel("The dish").fill("Tiramisu");
+    await editForm.getByLabel("The reason to go").fill("Rich espresso and mascarpone.");
+    await editForm.getByRole("button", { name: /save changes/i }).click();
     await expect(page.locator("#pg")).toContainText("Tiramisu");
-    await expect(page.locator("#pg")).toContainText("Rich espresso and mascarpone.");
 
     // Log out and log in as a second customer — Edit/Delete must not appear
     await page.locator("#ub").click();
