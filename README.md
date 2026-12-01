@@ -1,6 +1,6 @@
 # Nomo
 
-[**Watch the Project 3 teaser**](https://youtu.be/NSm7_q5NBco)
+[**Watch the Project 3 teaser**](https://youtu.be/NSm7_q5NBco) · [**Watch the Project 3 walkthrough**](https://youtu.be/orcrLupDjK8)
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23540486.svg)](https://doi.org/10.5281/zenodo.23540486)
 [![CI](https://github.com/atijare/Nomo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atijare/Nomo/actions/workflows/ci.yml)
