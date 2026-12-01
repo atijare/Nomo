@@ -513,6 +513,7 @@ dialog{max-height:92vh;overflow:auto}
 .rest-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .saved-col-tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:.74rem;font-weight:600;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
 .rest-card-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.rest-menu-btn{background:none;border:0;padding:0;cursor:pointer;gap:8px}
 .rest-col-trigger{background:none;border:0;padding:0;font-size:.8rem;font-weight:600;color:var(--acc);cursor:pointer;text-decoration:underline}
 .saved-panel-wrap{margin-top:28px}
 .saved-card-box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
