@@ -1,4 +1,3 @@
-
 const R=[
 ["Nonna Fornace","Italian","Downtown","$$",4.7,"🍕",[["Margherita Pizza",14],["Cacio e Pepe",16],["Tiramisu",8]]],
 ["Tiffin Trails","Indian","Glenwood South","$$",4.8,"🍛",[["Butter Chicken Thali",15],["Masala Dosa",11],["Mango Lassi",5]]],
@@ -306,10 +305,48 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* Prototype storage only. Replace with FastAPI auth (hashed passwords, JWT) + MongoDB in production. */
 let users=ld("nomo_users",{}),rests=ld("nomo_rests",{}),res=ld("nomo_res",[]),cart=ld("nomo_cart",{rid:null,items:{}}),me=ld("nomo_me",null),rme=ld("nomo_rme",null),cuisine="All",city="All",cur=null,mode="in",tt;
-let posts=ld("nomo_posts",[
-{id:1,u:"Priya S.",r:"Tiffin Trails",d:"Masala Dosa",t:"Crackly edges and the chutneys are unreal.",by:[],b:14,re:[{u:"Marcus",t:"Adding this to my roadmap."}]},
-{id:2,u:"Marcus T.",r:"Habesha Feast",d:"Kitfo",t:"Ask for it mild first. Worth the detour.",by:[],b:9,re:[]},
-{id:3,u:"Jules A.",r:"Ramen Kaze",d:"Tonkotsu Ramen",t:"Broth tastes like it simmered for days.",by:[],b:21,re:[]}]);
+
+const DEFAULT_POSTS=[
+{id:1,u:"Priya S.",r:"Tiffin Trails",d:"Masala Dosa",t:"Crackly edges and the chutneys are unreal.",by:[],b:14,ts:1700000001000,re:[{u:"Marcus",t:"Adding this to my roadmap."}]},
+{id:2,u:"Marcus T.",r:"Habesha Feast",d:"Kitfo",t:"Ask for it mild first. Worth the detour.",by:[],b:9,ts:1700000002000,re:[]},
+{id:3,u:"Jules A.",r:"Ramen Kaze",d:"Tonkotsu Ramen",t:"Broth tastes like it simmered for days.",by:[],b:21,ts:1700000003000,re:[]}];
+let postsError=null;
+function loadPosts(){
+ try{
+  const raw=localStorage.getItem("nomo_posts");
+  if(raw===null)return structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));
+  const parsed=JSON.parse(raw);
+  if(!Array.isArray(parsed))throw new Error("Invalid community notes format.");
+  postsError=null;
+  return parsed;
+ }catch(err){
+  postsError="We couldn't load saved community notes. Your stored feed data may be corrupted.";
+  return [];
+ }
+}
+function savePosts(nextPosts){
+ try{
+  localStorage.setItem("nomo_posts",JSON.stringify(nextPosts));
+  postsError=null;
+  return true;
+ }catch(err){
+  postsError="We couldn't save your changes to local storage.";
+  return false;
+ }
+}
+let posts=loadPosts();
+let postSort="newest";
+let editingPostId=null;
+let reportingPostId=null;
+let reports=ld("nomo_reports",[]);
+const saveReports=next=>{reports=next;sv("nomo_reports",reports)};
+function sortPosts(list){
+ const copy=[...list];
+ const stamp=(p,fallback)=>typeof p.ts==="number"?p.ts:(typeof p.id==="number"?p.id:fallback);
+ if(postSort==="oldest")return copy.sort((a,b)=>stamp(a,0)-stamp(b,0));
+ if(postSort==="liked")return copy.sort((a,b)=>((b.b||0)+(b.by?.length||0))-((a.b||0)+(a.by?.length||0)));
+ return copy.sort((a,b)=>stamp(b,0)-stamp(a,0));
+}
 const U=()=>me&&users[me],toast=m=>{const t=$("ts");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),2600)};
 const lvl=n=>LV.reduce((a,l,k)=>n>=l[1]?k:a,-1);
 async function hash(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return btoa(s)}}
@@ -425,7 +462,8 @@ function setupCityPicker(){
  document.addEventListener("click",e=>{if(!picker.contains(e.target))close(false)});
  render();
 }
-function explore(){const cs=["All",...new Set(R.map(r=>r.c))],q=$("q").value.toLowerCase(),seen=new Set((U()?.st||[]).map(s=>s.id));
+function explore(){
+ const cs=["All",...new Set(R.map(r=>r.c))],q=$("q").value.toLowerCase(),seen=new Set((U()?.st||[]).map(s=>s.id));
  setupCityPicker();
  if($("city-options")){
   const label=$("city-label"),idx=["All","Raleigh","Durham","Charlotte","Cary","Chapel Hill"].indexOf(city);
@@ -434,13 +472,33 @@ function explore(){const cs=["All",...new Set(R.map(r=>r.c))],q=$("q").value.toL
   $("city-options").querySelectorAll("[data-city] i").forEach((icon,i)=>{icon.textContent=i===idx?"✓":""});
  }
  $("chips").innerHTML=cs.map(c=>`<button class="chip ${c===cuisine?"on":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
-const f=R.filter(r=>(city==="All"||r.city===city)&&(cuisine==="All"||r.c===cuisine)&&(r.n+r.c+r.a+r.city+r.m.map(m=>m[0]).join()).toLowerCase().includes(q));
-$("rg").innerHTML=f.length?f.map(r=>`<div class="compare-card"><button class="card rest" data-id="${r.id}"><div class="rest-cover"><img class="restaurant-thumb" src="${imageUrl(r.scene.photo,960)}" alt="" loading="lazy"><span class="rest-location">${esc(r.city)}, NC</span><span class="rest-cover-shade"></span><span class="rest-cuisine">${esc(r.c)}</span></div><div class="rest-details"><h3>${esc(r.n)}</h3><p class="rest-meta">${esc(r.a)} · ${r.p} · ★ ${r.s}</p>${seen.has(r.id)?'<span class="tag g">Visited</span>':""}<p class="menu-link">Explore menu <span aria-hidden="true">→</span></p></div></button>${comparisonControl(r)}</div>`).join(""):'<p class="sub">Nothing matches yet. Try another city, cuisine or search.</p>';
+ const f=R.filter(r=>(city==="All"||r.city===city)&&(cuisine==="All"||r.c===cuisine)&&(r.n+r.c+r.a+r.city+r.m.map(m=>m[0]).join()).toLowerCase().includes(q));
+ const savedStore=getUserSavedData(),savedSet=new Set(savedStore?.ids||[]);
+ const savedSummaryEl=$("saved-summary-bar");
+ if(savedSummaryEl){
+  if(U()){
+   const colCount=savedStore?.collections?.length||0;
+   savedSummaryEl.innerHTML=`<div class="saved-strip"><div class="saved-strip-copy"><b>${savedSet.size}</b> saved restaurant${savedSet.size===1?"":"s"} · <b>${colCount}</b> collection${colCount===1?"":"s"}</div><div class="saved-strip-actions"><button class="chip ${savedCollectionFilter==="SAVED_ONLY"?"on":""}" type="button" id="explore-saved-filter">${savedCollectionFilter==="SAVED_ONLY"?"Showing saved only":"Saved only"}</button><a class="saved-strip-link" href="profile.html#saved-restaurants-section">Manage lists & collections →</a></div></div>`;
+   $("explore-saved-filter").onclick=()=>{savedCollectionFilter=savedCollectionFilter==="SAVED_ONLY"?"All":"SAVED_ONLY";explore()};
+  }else{
+   savedSummaryEl.innerHTML=`<div class="saved-strip"><div class="saved-strip-copy">Sign in to bookmark restaurants and build personal collections.</div><button class="chip" type="button" id="explore-saved-signin">Sign in</button></div>`;
+   $("explore-saved-signin").onclick=()=>auth("in","c");
+  }
+ }
+ const listItems=savedCollectionFilter==="SAVED_ONLY"?f.filter(r=>savedSet.has(r.id)):f;
+ $("rg").innerHTML=listItems.length?listItems.map(r=>{const isSaved=savedSet.has(r.id);const rCols=(savedStore?.collections||[]).filter(c=>c.restaurantIds.includes(r.id));return`<div class="compare-card"><article class="card rest" data-id="${r.id}"><div class="rest-cover"><img class="restaurant-thumb" src="${imageUrl(r.scene.photo,960)}" alt="" loading="lazy"><span class="rest-location">${esc(r.city)}, NC</span><span class="rest-cover-shade"></span><span class="rest-cuisine">${esc(r.c)}</span><button class="rest-save-btn ${isSaved?"saved":""}" type="button" data-save-id="${r.id}" aria-pressed="${isSaved}" aria-label="${savedStore?(isSaved?`Unsave ${esc(r.n)}`:`Save ${esc(r.n)}`):"Sign in to save restaurant"}">${isSaved?"♥ Saved":"♡ Save"}</button></div><div class="rest-details"><h3>${esc(r.n)}</h3><p class="rest-meta">${esc(r.a)} · ${r.p} · ★ ${r.s}</p><div class="rest-badges">${seen.has(r.id)?'<span class="tag g">Visited</span>':""}${rCols.slice(0,2).map(c=>`<span class="saved-col-tag">${esc(c.name)}</span>`).join("")}</div><div class="rest-card-footer"><button class="menu-link rest-menu-btn" type="button" aria-label="Explore menu for ${esc(r.n)}">Explore menu <span aria-hidden="true">→</span></button>${isSaved?`<button class="rest-col-trigger" type="button" data-card-col="${r.id}">Collections (${rCols.length})</button>`:""}</div></div></article>${comparisonControl(r)}</div>`}).join(""):'<p class="sub">Nothing matches yet. Try another city, cuisine or search.</p>';
  renderComparisonSelection();
  $("rg").querySelectorAll(".restaurant-thumb").forEach(img=>img.addEventListener("error",()=>img.closest(".rest-cover").classList.add("image-missing"),{once:true}));
-$("chips").onclick=e=>{const b=e.target.closest("[data-c]");if(b){cuisine=b.dataset.c;explore()}};
-$("q").oninput=explore;
-$("rg").onclick=e=>{const b=e.target.closest(".rest");if(b)location.href="menu.html?id="+b.dataset.id};
+ $("chips").onclick=e=>{const b=e.target.closest("[data-c]");if(b){cuisine=b.dataset.c;explore()}};
+ $("q").oninput=explore;
+ $("rg").onclick=e=>{
+  const saveBtn=e.target.closest("[data-save-id]");
+  if(saveBtn){e.preventDefault();e.stopPropagation();toggleSaveRestaurant(+saveBtn.dataset.saveId);return}
+  const colBtn=e.target.closest("[data-card-col]");
+  if(colBtn){e.preventDefault();e.stopPropagation();openCollectionMembershipDialog(+colBtn.dataset.cardCol);return}
+  const card=e.target.closest(".rest");
+  if(card)location.href="menu.html?id="+card.dataset.id;
+ };
 }
 
 /* menu page: opens as its own page with a theme per restaurant */
@@ -457,7 +515,7 @@ function menuPage(){const id=+new URLSearchParams(location.search).get("id"),r=R
   <span class="scene-pan-hint" aria-hidden="true"><span>↔</span> HOVER TO EXPLORE</span>
   <div class="restaurant-hero-copy"><a class="hero-back" href="explore.html">← All restaurants</a><span class="restaurant-type">${esc(scene.type)}</span><h1>${esc(r.n)}</h1><p class="restaurant-story">${esc(scene.headline)}</p><p class="restaurant-intro">${esc(scene.story)}</p>
    <div class="mm"><span>${esc(AD[id]||r.a)}, ${AD[id]?`${esc(r.a)}, `:""}${esc(r.city)}, NC</span><span>${esc(r.c)}</span><span>${esc(r.p)}</span><span>★ ${r.s}</span></div>
-   <div class="restaurant-actions"><button class="mb" id="rb">${rsv.open?"Hide time slots":"Reserve a table"}</button>${has?' <a class="mb o" href="cart.html">View cart</a>':""}</div>
+   <div class="restaurant-actions"><button class="mb" id="rb">${rsv.open?"Hide time slots":"Reserve a table"}</button><button class="mb o" id="menu-save-btn" type="button" aria-pressed="${isRestaurantSaved(id)}">${isRestaurantSaved(id)?"♥ Saved":"♡ Save restaurant"}</button>${isRestaurantSaved(id)?`<button class="mb o" id="menu-col-btn" type="button">Add to collection</button>`:""}${has?' <a class="mb o" href="cart.html">View cart</a>':""}</div>
   </div>
  </section>
  ${rsv.open?`<div class="mr"><h2 style="font-size:2rem">Reserve a table</h2><div class="rowc">${ds.map((d,i)=>`<button class="mchip ${i===rsv.d?"on":""}" data-d="${i}">${d}</button>`).join("")}</div>
@@ -465,6 +523,8 @@ function menuPage(){const id=+new URLSearchParams(location.search).get("id"),r=R
  <h3 style="margin-top:18px;font-size:1.5rem">Available time slots</h3><div class="rowc">${sl.map(s=>`<button class="mchip ${s.t===rsv.t?"on":""}" ${s.full?"disabled":""} data-t="${s.t}">${s.t}${s.full?" (full)":""}</button>`).join("")}</div><button class="mb" id="rc">Confirm reservation</button></div>`:""}
  <section class="mg"><div class="menu-heading"><div><span class="section-kicker">FROM THE KITCHEN</span><h2>Made for your kind of craving <span class="menu-count">${r.m.length} dishes</span></h2><p class="menu-subtitle">${esc(scene.story)}</p></div><label class="veg-toggle"><input type="checkbox" id="veg-menu" ${menuVegOnly?"checked":""}> <span>Vegetarian dishes only</span></label></div><div class="ml">${r.m.map((m,k)=>({m,k})).filter(({m})=>!menuVegOnly||m[3]).map(({m,k})=>{const q=it[m[0]]?.q||0,kind=m[3]?"veg":"nonveg",label=m[3]?"Vegetarian":"Non-vegetarian";return`<article class="mi"><div class="food-photo">${r.e}<img src="${dishPhoto(r,m[0],k)}" alt="${esc(m[0])}" loading="lazy"></div><div class="dish-copy"><div class="dish-title"><h3>${esc(m[0])}</h3><span class="diet-symbol ${kind}" role="img" aria-label="${label}" title="${label}"><i aria-hidden="true"></i></span></div><p>${esc(m[2])}</p></div><span class="pr">$${m[1]}</span><div class="act">${q?`<div class="qs"><button data-q="${k}|-1" aria-label="Remove one ${esc(m[0])}">−</button><b>${q}</b><button data-q="${k}|1" aria-label="Add one ${esc(m[0])}">+</button></div>`:`<button class="add" data-add="${k}">Add to cart</button>`}</div></article>`}).join("")}</div></section></div>`;
  v.querySelectorAll("img").forEach(img=>img.addEventListener("error",()=>{img.parentElement.classList.add("image-missing");img.remove()},{once:true}));
+ $("menu-save-btn")?.addEventListener("click",()=>toggleSaveRestaurant(id));
+ $("menu-col-btn")?.addEventListener("click",()=>openCollectionMembershipDialog(id));
  initScenePan(v.querySelector("#restaurant-hero"));
 }
 function initScenePan(hero){
@@ -551,6 +611,10 @@ document.addEventListener("change",e=>{
   history.replaceState(null,"",url);
   menuPage();
  }
+ else if(e.target.id==="post-sort"){
+  postSort=e.target.value;
+  community();
+ }
 });
 
 /* restaurant dashboard */
@@ -631,20 +695,369 @@ function passport(){const u=U(),v=$("v-passport");
  <section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">THE NEXT TABLE</span><h2>Reservations</h2><p>Your upcoming and recent plans.</p></div>${my.length?my.map(x=>`<div class="rv"><b>${esc(x.rn)}</b><span>${esc(x.date)}, ${esc(x.t)} · party of ${x.sz}</span></div>`).join(""):'<p class="sub">No reservations yet. Open a restaurant menu and tap Reserve a table.</p>'}</section></div>`}
 
 /* community */
-function community(){const u=U();
+function community(){const u=U(),feed=$("pg");if(!feed)return;
+ feed.setAttribute("aria-busy","false");
+                     const sortEl=$("post-sort");if(sortEl)sortEl.value=postSort;
  $("comp").innerHTML=u?`<div class="compose-heading"><span class="community-kicker">YOUR TASTE, YOUR WORDS</span><h2>Leave a little love note.</h2><p>Tell the next food explorer what made the meal memorable.</p></div><div class="compose-fields"><div><label for="pr">The place</label><select id="pr">${R.map(r=>`<option>${esc(r.n)}</option>`).join("")}</select></div><div><label for="pd">The dish</label><input id="pd" placeholder="What did you order?"></div><div class="compose-note"><label for="pt">The reason to go</label><textarea id="pt" rows="3" placeholder="A flavor, a moment, a detail you still think about…"></textarea></div></div><div class="compose-footer"><span>GOOD RECOMMENDATIONS DESERVE TO BE SHARED.</span><button class="btn" id="pb">Share your note <span aria-hidden="true">→</span></button></div>`:`<div class="compose-heading"><span class="community-kicker">PULL UP A CHAIR</span><h2>Good finds are better shared.</h2><p>Join the table to leave a recommendation, reply to a fellow explorer or save a favorite with a like.</p><button class="btn" onclick="auth('in')">Log in to join the table <span aria-hidden="true">→</span></button></div>`;
- $("pg").innerHTML=posts.map((p,index)=>{const on=me&&p.by.includes(me),r=R.find(x=>x.n===p.r),dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0,photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900),initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div><h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button></div></div></article>`}).join("");
- $("pg").querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
-document.addEventListener("click",e=>{const t=e.target;
- if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",r:$("pr").value,d,t:x,by:[],b:0,re:[]});sv("nomo_posts",posts);community();toast("Posted")}
- if(t.dataset.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);sv("nomo_posts",posts);community()}
- if(t.dataset.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});sv("nomo_posts",posts);community()}}});
+ if(postsError){
+  feed.innerHTML=`<div class="community-state is-error" role="alert"><span class="community-kicker">FEED UNAVAILABLE</span><h3>Something went wrong loading notes.</h3><p>${esc(postsError)}</p><button class="btn o" id="posts-reset" type="button">Restore default notes</button></div>`;
+  return;
+ }
+ if(!posts.length){
+  feed.innerHTML=`<div class="community-state" role="status"><span class="community-kicker">QUIET AT THE TABLE</span><h3>No love notes yet.</h3><p>Be the first to share a memorable dish or neighborhood gem with the community.</p></div>`;
+  return;
+ }
+
+feed.innerHTML=sortPosts(posts).map((p,index)=>{
+  const on=me&&p.by.includes(me);
+  const isAuthor=Boolean(me&&p.authorEmail&&p.authorEmail===me);
+  const isEditing=isAuthor&&editingPostId===p.id;
+  const alreadyReported=Boolean(me&&reports.some(rep=>rep.postId===p.id&&rep.reporter===me));
+  const isReporting=Boolean(me&&!isAuthor&&reportingPostId===p.id);
+  const r=R.find(x=>x.n===p.r);
+  const dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0;
+  const photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900);
+  const initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");
+  const bodyHtml=isEditing
+   ?`<div class="community-edit-form" data-edit-form="${p.id}">
+      <div><label for="edit-r-${p.id}">The place</label><select id="edit-r-${p.id}">${R.map(rest=>`<option ${rest.n===p.r?"selected":""}>${esc(rest.n)}</option>`).join("")}</select></div>
+      <div><label for="edit-d-${p.id}">The dish</label><input id="edit-d-${p.id}" value="${esc(p.d)}"></div>
+      <div><label for="edit-t-${p.id}">The reason to go</label><textarea id="edit-t-${p.id}" rows="3">${esc(p.t)}</textarea></div>
+      <div class="community-edit-actions">
+       <button class="btn" type="button" data-save-edit="${p.id}">Save changes</button>
+       <button class="btn o" type="button" data-cancel-edit="${p.id}">Cancel</button>
+      </div>
+     </div>`
+   :`<h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>`;
+  const authorBtns=isAuthor
+   ?`<button class="sm" type="button" data-edit="${p.id}" aria-label="Edit ${esc(p.d)} recommendation">Edit</button><button class="sm danger" type="button" data-del="${p.id}" aria-label="Delete ${esc(p.d)} recommendation">Delete</button>`
+   :"";
+  const reportBtn=isAuthor
+   ?""
+   :`<button class="sm" type="button" data-report="${p.id}" ${alreadyReported?"disabled":""} aria-label="${alreadyReported?`Reported ${esc(p.d)} recommendation`:`Report ${esc(p.d)} recommendation`}">${alreadyReported?"Reported":"Report"}</button>`;
+  const reportFormHtml=isReporting
+   ?`<div class="community-report-form" data-report-form="${p.id}">
+      <div>
+       <label for="report-reason-${p.id}">Reason for flagging</label>
+       <select id="report-reason-${p.id}">
+        <option value="Spam or promotional">Spam or promotional</option>
+        <option value="Inappropriate content">Inappropriate content</option>
+        <option value="Misleading or inaccurate">Misleading or inaccurate</option>
+       </select>
+      </div>
+      <p class="community-report-note">Reports are saved locally for review (no moderator role exists in this prototype).</p>
+      <div class="community-edit-actions">
+       <button class="btn" type="button" data-submit-report="${p.id}">Submit report</button>
+       <button class="btn o" type="button" data-cancel-report="${p.id}">Cancel</button>
+      </div>
+     </div>`
+   :"";
+  return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div>${bodyHtml}${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button>${authorBtns}${reportBtn}</div>${reportFormHtml}</div></article>`;
+ }).join("");
+ feed.querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
+document.addEventListener("click",e=>{const t=e.target.closest("button")||e.target;
+ if(t.id==="posts-reset"){posts=structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));savePosts(posts);community();toast("Default notes restored")}
+ if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",authorEmail:me,r:$("pr").value,d,t:x,by:[],b:0,ts:Date.now(),re:[]});savePosts(posts);community();toast("Posted")}
+ if(t.dataset?.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);savePosts(posts);community()}
+ if(t.dataset?.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});savePosts(posts);community()}}
+// 3. Inside `document.addEventListener("click", e => { ... })`, add the report handlers:
+ if(t.dataset?.report){
+  if(!me)return auth("in");
+  const id=Number(t.dataset.report);
+  const p=posts.find(x=>x.id===id);
+  if(!p||p.authorEmail===me)return;
+  if(reports.some(rep=>rep.postId===id&&rep.reporter===me))return toast("You already reported this note");
+  reportingPostId=id;
+  community();
+ }
+ if(t.dataset?.cancelReport){
+  reportingPostId=null;
+  community();
+ }
+ if(t.dataset?.submitReport){
+  if(!me)return auth("in");
+  const id=Number(t.dataset.submitReport);
+  const p=posts.find(x=>x.id===id);
+  if(!p||p.authorEmail===me)return;
+  if(reports.some(rep=>rep.postId===id&&rep.reporter===me)){
+   reportingPostId=null;
+   community();
+   return toast("You already reported this note");
+  }
+  const reason=$(`report-reason-${id}`)?.value||"Spam or promotional";
+  saveReports([...reports,{id:Date.now(),postId:id,reporter:me,reason,ts:Date.now()}]);
+  reportingPostId=null;
+  community();
+  toast("Report submitted");
+ }
+ if(t.dataset?.edit){
+  const p=posts.find(x=>x.id==t.dataset.edit);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
+  editingPostId=p.id;
+  community();
+ }
+ if(t.dataset?.cancelEdit){
+  editingPostId=null;
+  community();
+ }
+ if(t.dataset?.saveEdit){
+  const id=Number(t.dataset.saveEdit);
+  const p=posts.find(x=>x.id===id);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
+  const nextPlace=$(`edit-r-${id}`)?.value;
+  const nextDish=$(`edit-d-${id}`)?.value.trim();
+  const nextText=$(`edit-t-${id}`)?.value.trim();
+  if(!nextDish||!nextText)return toast("Add a dish and a short reason");
+  p.r=nextPlace;
+  p.d=nextDish;
+  p.t=nextText;
+  editingPostId=null;
+  savePosts(posts);
+  community();
+  toast("Note updated");
+ }
+ if(t.dataset?.del){
+  const id=Number(t.dataset.del);
+  const p=posts.find(x=>x.id===id);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can delete this note");
+  posts=posts.filter(x=>x.id!==id);
+  if(editingPostId===id)editingPostId=null;
+  savePosts(posts);
+  community();
+  toast("Note deleted");
+ }
+});
 
 /* settings */
 function settings(){const u=U(),v=$("v-settings");if(!u){v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Sign in to review and update the details on your food passport.</p><button class="btn" onclick="auth('in')">Log in <span aria-hidden="true">→</span></button></header></div>`;return}
  const f=(id,l,val,t="text")=>`<div><label for="s${id}">${l}</label><input id="s${id}" type="${t}" value="${esc(val)}"></div>`;
  v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Keep the details on your food passport up to date.</p></header><div class="settings-layout"><aside class="settings-profile"><span class="settings-avatar">${esc(u.fn[0])}${esc(u.ln[0])}</span><span class="settings-kicker">FOOD EXPLORER</span><h2>${esc(u.fn)} ${esc(u.ln)}</h2><p>${esc(u.email)}</p><a href="passport.html">View your passport <span aria-hidden="true">↗</span></a></aside><section class="settings-form"><div class="settings-form-heading"><div><span class="settings-kicker">PERSONAL DETAILS</span><h2>Your information</h2></div><span class="settings-edit-note">Changes appear on your passport</span></div><div class="f2">${f("fn","First name",u.fn)}${f("ln","Last name",u.ln)}${f("ag","Age",u.ag,"number")}<div><label for="sgn">Gender</label><select id="sgn">${["Female","Male","Non-binary","Prefer not to say"].map(g=>`<option ${g===u.gn?"selected":""}>${g}</option>`).join("")}</select></div>${f("co","Country of residence",u.co)}<div class="full"><label for="sem">Email used to sign up</label><input id="sem" value="${esc(u.email)}" readonly></div></div><p class="settings-save"><button class="btn" id="ss">Save changes <span aria-hidden="true">→</span></button></p></section></div></div>`;
- $("ss").onclick=()=>{const g=id=>$("s"+id).value.trim();if(!g("fn")||!g("ln")||!g("co")||!(+g("ag")>0))return toast("Fill in every field");Object.assign(u,{fn:g("fn"),ln:g("ln"),ag:+g("ag"),gn:$("sgn").value,co:g("co")});sv("nomo_users",users);toast("Changes saved")}}
+ $("ss").onclick=()=>{const g=id=>$("s"+id).value.trim();if(!g("fn")||!g("ln")||!g("co")||!(+g("ag")>0))return toast("Fill in every field");Object.assign(u,{fn:g("fn"),ln:g("ln"),ag:+g("ag"),gn:$("sgn").value,co:g("co")});sv("nomo_users",users);toast("Changes saved")};
+ if(!$("saved-panel")){const panelHost=document.createElement("section");panelHost.id="saved-panel";panelHost.className="saved-panel-wrap";v.querySelector(".settings-page")?.appendChild(panelHost)}
+ renderSavedPanel();
+}
+
+/* saved restaurants & collections (sachith) */
+let savedCollectionFilter="All",savedActiveCollectionId=null;
+function normalizeSavedStore(u){
+ if(!u||typeof u!=="object")return{ids:[],collections:[]};
+ if(!Array.isArray(u.savedIds))u.savedIds=[];
+ if(!Array.isArray(u.collections))u.collections=[];
+ const validRestaurantIds=new Set(R.map(r=>r.id));
+ const seenIds=new Set();
+ u.savedIds=u.savedIds.map(Number).filter(id=>Number.isInteger(id)&&validRestaurantIds.has(id)&&!seenIds.has(id)&&seenIds.add(id));
+ const savedSet=new Set(u.savedIds);
+ const seenColIds=new Set();
+ u.collections=u.collections.filter(col=>col&&typeof col==="object").map((col,idx)=>{
+  const rawId=String(col.id||"").trim()||`col_${idx+1}`;
+  const id=seenColIds.has(rawId)?`${rawId}_${idx+1}`:rawId;
+  seenColIds.add(id);
+  const name=String(col.name||"").trim().slice(0,40)||"Untitled Collection";
+  const cSeen=new Set();
+  const restaurantIds=(Array.isArray(col.restaurantIds)?col.restaurantIds:[]).map(Number).filter(rid=>Number.isInteger(rid)&&savedSet.has(rid)&&!cSeen.has(rid)&&cSeen.add(rid));
+  return{id,name,restaurantIds};
+ });
+ return{ids:u.savedIds,collections:u.collections};
+}
+function getUserSavedData(){
+ const u=U();
+ if(!u)return null;
+ const prevSnapshot=JSON.stringify({savedIds:u.savedIds,collections:u.collections});
+ const store=normalizeSavedStore(u);
+ const nextSnapshot=JSON.stringify({savedIds:u.savedIds,collections:u.collections});
+ if(prevSnapshot!==nextSnapshot)sv("nomo_users",users);
+ return store;
+}
+function isRestaurantSaved(id){
+ const u=U();
+ if(!u)return false;
+ return normalizeSavedStore(u).ids.includes(Number(id));
+}
+function toggleSaveRestaurant(id,opts={}){
+ const u=U();
+ if(!u){if(!opts.silent)auth("in","c");return false}
+ const rid=Number(id);
+ if(!Number.isInteger(rid)||!R[rid])return false;
+ const store=normalizeSavedStore(u);
+ const idx=store.ids.indexOf(rid);
+ let savedNow=false;
+ if(idx>=0){
+  store.ids.splice(idx,1);
+  store.collections.forEach(col=>{col.restaurantIds=col.restaurantIds.filter(x=>x!==rid)});
+  savedNow=false;
+  if(!opts.silent)toast("Removed from saved restaurants");
+ }else{
+  store.ids.unshift(rid);
+  savedNow=true;
+  if(!opts.silent)toast("Saved to your restaurants");
+ }
+ sv("nomo_users",users);
+ if(!opts.skipRefresh){
+  if($("v-explore"))explore();
+  if($("v-menu")?.firstElementChild)menuPage();
+  if($("v-settings"))renderSavedPanel();
+ }
+ return savedNow;
+}
+function createUserCollection(rawName){
+ const u=U();
+ if(!u){auth("in","c");return{ok:false,error:"Sign in to create a collection."}}
+ const name=String(rawName||"").trim().replace(/\s+/g," ");
+ if(!name)return{ok:false,error:"Enter a collection name."};
+ if(name.length>40)return{ok:false,error:"Collection name must be 40 characters or fewer."};
+ const store=normalizeSavedStore(u);
+ if(store.collections.some(c=>c.name.toLowerCase()===name.toLowerCase()))return{ok:false,error:"You already have a collection with that name."};
+ const col={id:"col_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),name,restaurantIds:[]};
+ store.collections.push(col);
+ sv("nomo_users",users);
+ toast(`Created "${name}"`);
+ return{ok:true,collection:col};
+}
+function renameUserCollection(colId,rawName){
+ const u=U();
+ if(!u)return{ok:false,error:"Sign in first."};
+ const name=String(rawName||"").trim().replace(/\s+/g," ");
+ if(!name)return{ok:false,error:"Enter a new collection name."};
+ if(name.length>40)return{ok:false,error:"Collection name must be 40 characters or fewer."};
+ const store=normalizeSavedStore(u);
+ const col=store.collections.find(c=>c.id===colId);
+ if(!col)return{ok:false,error:"Collection not found."};
+ if(store.collections.some(c=>c.id!==colId&&c.name.toLowerCase()===name.toLowerCase()))return{ok:false,error:"Another collection already uses that name."};
+ col.name=name;
+ sv("nomo_users",users);
+ toast(`Renamed to "${name}"`);
+ return{ok:true,collection:col};
+}
+function deleteUserCollection(colId){
+ const u=U();
+ if(!u)return{ok:false,error:"Sign in first."};
+ const store=normalizeSavedStore(u);
+ const idx=store.collections.findIndex(c=>c.id===colId);
+ if(idx<0)return{ok:false,error:"Collection not found."};
+ const removedName=store.collections[idx].name;
+ store.collections.splice(idx,1);
+ if(savedCollectionFilter===colId)savedCollectionFilter="All";
+ sv("nomo_users",users);
+ toast(`Deleted "${removedName}" — saved restaurants stay in your list`);
+ return{ok:true};
+}
+function setRestaurantInCollection(colId,restaurantId,shouldInclude){
+ const u=U();
+ if(!u){auth("in","c");return{ok:false,error:"Sign in first."}}
+ const rid=Number(restaurantId);
+ if(!Number.isInteger(rid)||!R[rid])return{ok:false,error:"Restaurant not found."};
+ const store=normalizeSavedStore(u);
+ const col=store.collections.find(c=>c.id===colId);
+ if(!col)return{ok:false,error:"Collection not found."};
+ if(shouldInclude){
+  if(!store.ids.includes(rid))store.ids.unshift(rid);
+  if(!col.restaurantIds.includes(rid))col.restaurantIds.push(rid);
+  sv("nomo_users",users);
+  toast(`Added ${R[rid].n} to "${col.name}"`);
+ }else{
+  col.restaurantIds=col.restaurantIds.filter(x=>x!==rid);
+  sv("nomo_users",users);
+  toast(`Removed ${R[rid].n} from "${col.name}"`);
+ }
+ return{ok:true};
+}
+function ensureSavedCollectionDialog(){
+ let dlg=$("saved-col-dialog");
+ if(!dlg){
+  dlg=document.createElement("dialog");
+  dlg.id="saved-col-dialog";
+  dlg.className="saved-dialog";
+  dlg.innerHTML=`<header class="saved-dialog-head"><span class="saved-kicker">PERSONAL COLLECTIONS</span><h2 id="saved-dlg-title">Organize restaurant</h2><p id="saved-dlg-sub"></p></header><div id="saved-dlg-body"></div><p class="err" id="saved-dlg-err" role="alert"></p><div class="saved-dialog-actions"><button class="btn" id="saved-dlg-primary" type="button">Save</button><button class="btn o" id="saved-dlg-close" type="button">Close</button></div>`;
+  document.body.appendChild(dlg);
+  $("saved-dlg-close").onclick=()=>dlg.close();
+ }
+ return dlg;
+}
+function openCollectionMembershipDialog(restaurantId){
+ const u=U();
+ if(!u)return auth("in","c");
+ const rid=Number(restaurantId);
+ const r=R[rid];
+ if(!r)return;
+ if(!isRestaurantSaved(rid))toggleSaveRestaurant(rid,{silent:true,skipRefresh:true});
+ const store=normalizeSavedStore(u);
+ const dlg=ensureSavedCollectionDialog();
+ $("saved-dlg-err").textContent="";
+ $("saved-dlg-title").textContent=r.n;
+ $("saved-dlg-sub").textContent=`Choose which personal collections include ${r.n} (${r.city}, NC).`;
+ $("saved-dlg-body").innerHTML=`<div class="saved-checklist">${store.collections.length?store.collections.map(col=>{const checked=col.restaurantIds.includes(rid);return`<label class="saved-check-row"><input type="checkbox" data-col-toggle="${esc(col.id)}" ${checked?"checked":""}><span>${esc(col.name)}</span><small>${col.restaurantIds.length}</small></label>`}).join(""):`<p class="saved-empty-inline">No collections yet. Create one below to start grouping saved spots.</p>`}</div><div class="saved-inline-create"><label for="saved-quick-col-name">New collection</label><div class="saved-inline-row"><input id="saved-quick-col-name" type="text" maxlength="40" placeholder="e.g., Date night or Try later"><button class="btn sm-btn" id="saved-quick-col-btn" type="button">Add</button></div></div>`;
+ $("saved-dlg-body").querySelectorAll("[data-col-toggle]").forEach(cb=>{
+  const applyToggle=()=>{
+   $("saved-dlg-err").textContent="";
+   setRestaurantInCollection(cb.dataset.colToggle,rid,cb.checked);
+   if($("v-explore"))explore();
+   if($("v-menu")?.firstElementChild)menuPage();
+   if($("v-settings"))renderSavedPanel();
+  };
+  cb.addEventListener("change",applyToggle);
+ });
+ $("saved-quick-col-btn").onclick=()=>{
+  const inp=$("saved-quick-col-name");
+  const resCreate=createUserCollection(inp.value);
+  if(!resCreate.ok){$("saved-dlg-err").textContent=resCreate.error;return}
+  setRestaurantInCollection(resCreate.collection.id,rid,true);
+  if($("v-explore"))explore();
+  if($("v-menu")?.firstElementChild)menuPage();
+  if($("v-settings"))renderSavedPanel();
+  openCollectionMembershipDialog(rid);
+ };
+ $("saved-dlg-primary").textContent="Done";
+ $("saved-dlg-primary").onclick=()=>dlg.close();
+ if(!dlg.open)dlg.showModal();
+}
+function openCollectionEditorDialog(modeType,colId=null){
+ const u=U();
+ if(!u)return auth("in","c");
+ const store=normalizeSavedStore(u);
+ const existing=colId?store.collections.find(c=>c.id===colId):null;
+ const dlg=ensureSavedCollectionDialog();
+ $("saved-dlg-err").textContent="";
+ $("saved-dlg-title").textContent=modeType==="rename"?"Rename collection":"New collection";
+ $("saved-dlg-sub").textContent=modeType==="rename"?`Update the name for "${existing?.name||""}".`:"Create a personal list like “Date night” or “Try later”.";
+ $("saved-dlg-body").innerHTML=`<div class="saved-field"><label for="saved-col-input">Collection name</label><input id="saved-col-input" type="text" maxlength="40" value="${existing?esc(existing.name):""}" placeholder="e.g., Date night"></div>`;
+ $("saved-dlg-primary").textContent=modeType==="rename"?"Save name":"Create collection";
+ $("saved-dlg-primary").onclick=()=>{
+  const val=$("saved-col-input").value;
+  const result=modeType==="rename"?renameUserCollection(colId,val):createUserCollection(val);
+  if(!result.ok){$("saved-dlg-err").textContent=result.error;return}
+  if(modeType==="rename")savedActiveCollectionId=null;
+  dlg.close();
+  renderSavedPanel();
+ };
+ if(!dlg.open)dlg.showModal();
+ $("saved-col-input")?.focus();
+}
+function renderSavedPanel(){
+ const host=$("saved-panel");
+ if(!host)return;
+ const u=U();
+ if(!u){
+  host.innerHTML=`<div class="saved-card-box"><span class="settings-kicker">SAVED & COLLECTIONS</span><h2>Your saved spots live in your account</h2><p class="sub">Sign in to bookmark restaurants and organize personal collections.</p><button class="btn" type="button" onclick="auth('in','c')">Sign in to view saved spots</button></div>`;
+  return;
+ }
+ const store=normalizeSavedStore(u);
+ const savedRestaurants=store.ids.map(id=>R[id]).filter(Boolean);
+ const activeCol=savedActiveCollectionId?store.collections.find(c=>c.id===savedActiveCollectionId)||null:null;
+ const filteredList=savedCollectionFilter==="All"?savedRestaurants:savedRestaurants.filter(r=>{const col=store.collections.find(c=>c.id===savedCollectionFilter);return col?col.restaurantIds.includes(r.id):false});
+ host.innerHTML=`<div class="saved-card-box" id="saved-restaurants-section"><div class="saved-section-top"><div><span class="settings-kicker">BOOKMARKED PLACES</span><h2>Saved restaurants <span class="saved-count-pill">${savedRestaurants.length}</span></h2><p class="sub">All restaurants you have saved stay here even if a collection is deleted.</p></div><button class="btn" id="saved-new-col-btn" type="button">+ New collection</button></div>
+ <div class="saved-collections-bar" aria-label="Personal collections"><button class="chip ${savedCollectionFilter==="All"?"on":""}" type="button" data-saved-filter="All">All saved (${savedRestaurants.length})</button>${store.collections.map(col=>`<div class="saved-col-pill-wrap"><button class="chip ${savedCollectionFilter===col.id?"on":""}" type="button" data-saved-filter="${esc(col.id)}">${esc(col.name)} (${col.restaurantIds.length})</button><button class="saved-col-manage" type="button" data-col-manage="${esc(col.id)}" aria-label="Manage ${esc(col.name)}">Manage</button></div>`).join("")}</div>
+ ${activeCol?`<div class="saved-col-drawer" id="saved-col-drawer"><div class="saved-col-drawer-head"><div><span class="settings-kicker">COLLECTION DETAILS</span><h3>${esc(activeCol.name)} <small>(${activeCol.restaurantIds.length} saved)</small></h3></div><div class="saved-col-drawer-actions"><button class="btn sm-btn" type="button" data-col-rename="${esc(activeCol.id)}">Rename</button><button class="btn o sm-btn" type="button" data-col-delete="${esc(activeCol.id)}">Delete collection</button><button class="btn o sm-btn" type="button" id="saved-col-close-drawer">Close</button></div></div><div class="saved-col-items">${activeCol.restaurantIds.length?activeCol.restaurantIds.map(rid=>R[rid]).filter(Boolean).map(r=>`<div class="saved-col-member"><span><b>${esc(r.n)}</b> · ${esc(r.city)}, NC</span><button class="saved-link-btn" type="button" data-col-remove-rid="${r.id}" data-col-id="${esc(activeCol.id)}">Remove from list</button></div>`).join(""):`<p class="sub">No restaurants in "${esc(activeCol.name)}" yet. Use "Collections" on any saved restaurant below to add places.</p>`}</div></div>`:""}
+ <div class="saved-list-grid" id="saved-list-grid">${filteredList.length?filteredList.map(r=>{const colsForR=store.collections.filter(c=>c.restaurantIds.includes(r.id));return`<article class="saved-item-card" data-saved-rid="${r.id}"><div class="saved-item-main"><div class="saved-item-title-row"><h3><a href="menu.html?id=${r.id}">${esc(r.n)}</a></h3><span class="tag">${esc(r.c)}</span></div><p class="rest-meta">${esc(r.city)}, NC · ${esc(r.a)} · ${r.p} · ★ ${r.s}</p><div class="saved-item-cols">${colsForR.length?colsForR.map(c=>`<span class="saved-col-tag">${esc(c.name)}</span>`).join(""):`<span class="saved-unassigned">Not in a collection yet</span>`}</div></div><div class="saved-item-actions"><button class="btn o sm-btn" type="button" data-saved-cols="${r.id}">Collections</button><button class="btn o sm-btn" type="button" data-saved-unsave="${r.id}">Unsave</button></div></article>`}).join(""):savedRestaurants.length?`<div class="saved-empty"><p>No saved restaurants in this collection yet.</p><button class="btn o sm-btn" type="button" data-saved-filter="All">Show all saved restaurants</button></div>`:`<div class="saved-empty"><p>You haven't saved any restaurants yet.</p><a class="btn sm-btn" href="explore.html" style="text-decoration:none">Explore restaurants</a></div>`}</div></div>`;
+ $("saved-new-col-btn")?.addEventListener("click",()=>openCollectionEditorDialog("create"));
+ host.querySelectorAll("[data-saved-filter]").forEach(btn=>{btn.onclick=()=>{savedCollectionFilter=btn.dataset.savedFilter;renderSavedPanel()}});
+ host.querySelectorAll("[data-col-manage]").forEach(btn=>{btn.onclick=()=>{const targetId=btn.dataset.colManage;savedActiveCollectionId=savedActiveCollectionId===targetId?null:targetId;renderSavedPanel()}});
+ $("saved-col-close-drawer")?.addEventListener("click",()=>{savedActiveCollectionId=null;renderSavedPanel()});
+ host.querySelectorAll("[data-col-rename]").forEach(btn=>{btn.onclick=()=>openCollectionEditorDialog("rename",btn.dataset.colRename)});
+ host.querySelectorAll("[data-col-delete]").forEach(btn=>{btn.onclick=()=>{deleteUserCollection(btn.dataset.colDelete);if(savedActiveCollectionId===btn.dataset.colDelete)savedActiveCollectionId=null;renderSavedPanel()}});
+ host.querySelectorAll("[data-col-remove-rid]").forEach(btn=>{btn.onclick=()=>{setRestaurantInCollection(btn.dataset.colId,+btn.dataset.colRemoveRid,false);renderSavedPanel()}});
+ host.querySelectorAll("[data-saved-cols]").forEach(btn=>{btn.onclick=()=>openCollectionMembershipDialog(+btn.dataset.savedCols)});
+ host.querySelectorAll("[data-saved-unsave]").forEach(btn=>{btn.onclick=()=>toggleSaveRestaurant(+btn.dataset.savedUnsave)});
+}
 
 /* scroll-driven food ring */
 const ring=$("ring");
