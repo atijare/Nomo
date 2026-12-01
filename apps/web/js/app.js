@@ -305,10 +305,48 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* Prototype storage only. Replace with FastAPI auth (hashed passwords, JWT) + MongoDB in production. */
 let users=ld("nomo_users",{}),rests=ld("nomo_rests",{}),res=ld("nomo_res",[]),cart=ld("nomo_cart",{rid:null,items:{}}),me=ld("nomo_me",null),rme=ld("nomo_rme",null),cuisine="All",city="All",cur=null,mode="in",tt;
-let posts=ld("nomo_posts",[
-{id:1,u:"Priya S.",r:"Tiffin Trails",d:"Masala Dosa",t:"Crackly edges and the chutneys are unreal.",by:[],b:14,re:[{u:"Marcus",t:"Adding this to my roadmap."}]},
-{id:2,u:"Marcus T.",r:"Habesha Feast",d:"Kitfo",t:"Ask for it mild first. Worth the detour.",by:[],b:9,re:[]},
-{id:3,u:"Jules A.",r:"Ramen Kaze",d:"Tonkotsu Ramen",t:"Broth tastes like it simmered for days.",by:[],b:21,re:[]}]);
+
+const DEFAULT_POSTS=[
+{id:1,u:"Priya S.",r:"Tiffin Trails",d:"Masala Dosa",t:"Crackly edges and the chutneys are unreal.",by:[],b:14,ts:1700000001000,re:[{u:"Marcus",t:"Adding this to my roadmap."}]},
+{id:2,u:"Marcus T.",r:"Habesha Feast",d:"Kitfo",t:"Ask for it mild first. Worth the detour.",by:[],b:9,ts:1700000002000,re:[]},
+{id:3,u:"Jules A.",r:"Ramen Kaze",d:"Tonkotsu Ramen",t:"Broth tastes like it simmered for days.",by:[],b:21,ts:1700000003000,re:[]}];
+let postsError=null;
+function loadPosts(){
+ try{
+  const raw=localStorage.getItem("nomo_posts");
+  if(raw===null)return structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));
+  const parsed=JSON.parse(raw);
+  if(!Array.isArray(parsed))throw new Error("Invalid community notes format.");
+  postsError=null;
+  return parsed;
+ }catch(err){
+  postsError="We couldn't load saved community notes. Your stored feed data may be corrupted.";
+  return [];
+ }
+}
+function savePosts(nextPosts){
+ try{
+  localStorage.setItem("nomo_posts",JSON.stringify(nextPosts));
+  postsError=null;
+  return true;
+ }catch(err){
+  postsError="We couldn't save your changes to local storage.";
+  return false;
+ }
+}
+let posts=loadPosts();
+let postSort="newest";
+let editingPostId=null;
+let reportingPostId=null;
+let reports=ld("nomo_reports",[]);
+const saveReports=next=>{reports=next;sv("nomo_reports",reports)};
+function sortPosts(list){
+ const copy=[...list];
+ const stamp=(p,fallback)=>typeof p.ts==="number"?p.ts:(typeof p.id==="number"?p.id:fallback);
+ if(postSort==="oldest")return copy.sort((a,b)=>stamp(a,0)-stamp(b,0));
+ if(postSort==="liked")return copy.sort((a,b)=>((b.b||0)+(b.by?.length||0))-((a.b||0)+(a.by?.length||0)));
+ return copy.sort((a,b)=>stamp(b,0)-stamp(a,0));
+}
 const U=()=>me&&users[me],toast=m=>{const t=$("ts");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),2600)};
 const lvl=n=>LV.reduce((a,l,k)=>n>=l[1]?k:a,-1);
 async function hash(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return btoa(s)}}
@@ -572,6 +610,10 @@ document.addEventListener("change",e=>{
   history.replaceState(null,"",url);
   menuPage();
  }
+ else if(e.target.id==="post-sort"){
+  postSort=e.target.value;
+  community();
+ }
 });
 
 /* restaurant dashboard */
@@ -652,14 +694,138 @@ function passport(){const u=U(),v=$("v-passport");
  <section class="passport-section"><div class="passport-section-heading"><span class="passport-kicker">THE NEXT TABLE</span><h2>Reservations</h2><p>Your upcoming and recent plans.</p></div>${my.length?my.map(x=>`<div class="rv"><b>${esc(x.rn)}</b><span>${esc(x.date)}, ${esc(x.t)} · party of ${x.sz}</span></div>`).join(""):'<p class="sub">No reservations yet. Open a restaurant menu and tap Reserve a table.</p>'}</section></div>`}
 
 /* community */
-function community(){const u=U();
+function community(){const u=U(),feed=$("pg");if(!feed)return;
+ feed.setAttribute("aria-busy","false");
+                     const sortEl=$("post-sort");if(sortEl)sortEl.value=postSort;
  $("comp").innerHTML=u?`<div class="compose-heading"><span class="community-kicker">YOUR TASTE, YOUR WORDS</span><h2>Leave a little love note.</h2><p>Tell the next food explorer what made the meal memorable.</p></div><div class="compose-fields"><div><label for="pr">The place</label><select id="pr">${R.map(r=>`<option>${esc(r.n)}</option>`).join("")}</select></div><div><label for="pd">The dish</label><input id="pd" placeholder="What did you order?"></div><div class="compose-note"><label for="pt">The reason to go</label><textarea id="pt" rows="3" placeholder="A flavor, a moment, a detail you still think about…"></textarea></div></div><div class="compose-footer"><span>GOOD RECOMMENDATIONS DESERVE TO BE SHARED.</span><button class="btn" id="pb">Share your note <span aria-hidden="true">→</span></button></div>`:`<div class="compose-heading"><span class="community-kicker">PULL UP A CHAIR</span><h2>Good finds are better shared.</h2><p>Join the table to leave a recommendation, reply to a fellow explorer or save a favorite with a like.</p><button class="btn" onclick="auth('in')">Log in to join the table <span aria-hidden="true">→</span></button></div>`;
- $("pg").innerHTML=posts.map((p,index)=>{const on=me&&p.by.includes(me),r=R.find(x=>x.n===p.r),dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0,photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900),initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div><h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button></div></div></article>`}).join("");
- $("pg").querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
-document.addEventListener("click",e=>{const t=e.target;
- if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",r:$("pr").value,d,t:x,by:[],b:0,re:[]});sv("nomo_posts",posts);community();toast("Posted")}
- if(t.dataset.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);sv("nomo_posts",posts);community()}
- if(t.dataset.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});sv("nomo_posts",posts);community()}}});
+ if(postsError){
+  feed.innerHTML=`<div class="community-state is-error" role="alert"><span class="community-kicker">FEED UNAVAILABLE</span><h3>Something went wrong loading notes.</h3><p>${esc(postsError)}</p><button class="btn o" id="posts-reset" type="button">Restore default notes</button></div>`;
+  return;
+ }
+ if(!posts.length){
+  feed.innerHTML=`<div class="community-state" role="status"><span class="community-kicker">QUIET AT THE TABLE</span><h3>No love notes yet.</h3><p>Be the first to share a memorable dish or neighborhood gem with the community.</p></div>`;
+  return;
+ }
+
+feed.innerHTML=sortPosts(posts).map((p,index)=>{
+  const on=me&&p.by.includes(me);
+  const isAuthor=Boolean(me&&p.authorEmail&&p.authorEmail===me);
+  const isEditing=isAuthor&&editingPostId===p.id;
+  const alreadyReported=Boolean(me&&reports.some(rep=>rep.postId===p.id&&rep.reporter===me));
+  const isReporting=Boolean(me&&!isAuthor&&reportingPostId===p.id);
+  const r=R.find(x=>x.n===p.r);
+  const dishIndex=r?r.m.findIndex(m=>m[0]===p.d):0;
+  const photo=r?dishPhoto(r,p.d,Math.max(0,dishIndex)):imageUrl(FOOD_PHOTOS.greens[0],900);
+  const initials=p.u.split(/\s+/).map(x=>x[0]).slice(0,2).join("");
+  const bodyHtml=isEditing
+   ?`<div class="community-edit-form" data-edit-form="${p.id}">
+      <div><label for="edit-r-${p.id}">The place</label><select id="edit-r-${p.id}">${R.map(rest=>`<option ${rest.n===p.r?"selected":""}>${esc(rest.n)}</option>`).join("")}</select></div>
+      <div><label for="edit-d-${p.id}">The dish</label><input id="edit-d-${p.id}" value="${esc(p.d)}"></div>
+      <div><label for="edit-t-${p.id}">The reason to go</label><textarea id="edit-t-${p.id}" rows="3">${esc(p.t)}</textarea></div>
+      <div class="community-edit-actions">
+       <button class="btn" type="button" data-save-edit="${p.id}">Save changes</button>
+       <button class="btn o" type="button" data-cancel-edit="${p.id}">Cancel</button>
+      </div>
+     </div>`
+   :`<h3>${esc(p.d)}</h3><p class="community-place">${esc(p.r)}</p><blockquote>${esc(p.t)}</blockquote>`;
+  const authorBtns=isAuthor
+   ?`<button class="sm" type="button" data-edit="${p.id}" aria-label="Edit ${esc(p.d)} recommendation">Edit</button><button class="sm danger" type="button" data-del="${p.id}" aria-label="Delete ${esc(p.d)} recommendation">Delete</button>`
+   :"";
+  const reportBtn=isAuthor
+   ?""
+   :`<button class="sm" type="button" data-report="${p.id}" ${alreadyReported?"disabled":""} aria-label="${alreadyReported?`Reported ${esc(p.d)} recommendation`:`Report ${esc(p.d)} recommendation`}">${alreadyReported?"Reported":"Report"}</button>`;
+  const reportFormHtml=isReporting
+   ?`<div class="community-report-form" data-report-form="${p.id}">
+      <div>
+       <label for="report-reason-${p.id}">Reason for flagging</label>
+       <select id="report-reason-${p.id}">
+        <option value="Spam or promotional">Spam or promotional</option>
+        <option value="Inappropriate content">Inappropriate content</option>
+        <option value="Misleading or inaccurate">Misleading or inaccurate</option>
+       </select>
+      </div>
+      <p class="community-report-note">Reports are saved locally for review (no moderator role exists in this prototype).</p>
+      <div class="community-edit-actions">
+       <button class="btn" type="button" data-submit-report="${p.id}">Submit report</button>
+       <button class="btn o" type="button" data-cancel-report="${p.id}">Cancel</button>
+      </div>
+     </div>`
+   :"";
+  return`<article class="community-post ${index===0?"featured":""}"><div class="community-post-photo"><img src="${photo}" alt="${esc(p.d)} at ${esc(p.r)}" loading="lazy"><span>FIELD NOTE · ${String(index+1).padStart(2,"0")}</span></div><div class="community-post-content"><div class="community-author"><span class="community-avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(p.u)}</b><small>RECOMMENDS</small></div></div>${bodyHtml}${p.re.map(r=>`<div class="rep"><b>${esc(r.u)}:</b> ${esc(r.t)}</div>`).join("")}<div class="acts"><button class="sm ${on?"on":""}" data-l="${p.id}" aria-pressed="${!!on}" aria-label="Like ${esc(p.d)} recommendation">♥ <span>${p.b+p.by.length}</span></button><button class="sm" data-r="${p.id}" aria-label="Reply to ${esc(p.u)}">Reply <span aria-hidden="true">↗</span></button>${authorBtns}${reportBtn}</div>${reportFormHtml}</div></article>`;
+ }).join("");
+ feed.querySelectorAll(".community-post-photo img").forEach(img=>img.addEventListener("error",()=>{img.closest(".community-post-photo").classList.add("image-missing");img.remove()},{once:true}))}
+document.addEventListener("click",e=>{const t=e.target.closest("button")||e.target;
+ if(t.id==="posts-reset"){posts=structuredClone?structuredClone(DEFAULT_POSTS):JSON.parse(JSON.stringify(DEFAULT_POSTS));savePosts(posts);community();toast("Default notes restored")}
+ if(t.id==="pb"){const d=$("pd").value.trim(),x=$("pt").value.trim();if(!d||!x)return toast("Add a dish and a short reason");const u=U();posts.unshift({id:Date.now(),u:u.fn+" "+u.ln[0]+".",authorEmail:me,r:$("pr").value,d,t:x,by:[],b:0,ts:Date.now(),re:[]});savePosts(posts);community();toast("Posted")}
+ if(t.dataset?.l){if(!me)return auth("in");const p=posts.find(p=>p.id==t.dataset.l),i=p.by.indexOf(me);i<0?p.by.push(me):p.by.splice(i,1);savePosts(posts);community()}
+ if(t.dataset?.r){if(!me)return auth("in");const x=prompt("Your reply");if(x&&x.trim()){posts.find(p=>p.id==t.dataset.r).re.push({u:U().fn,t:x.trim()});savePosts(posts);community()}}
+// 3. Inside `document.addEventListener("click", e => { ... })`, add the report handlers:
+ if(t.dataset?.report){
+  if(!me)return auth("in");
+  const id=Number(t.dataset.report);
+  const p=posts.find(x=>x.id===id);
+  if(!p||p.authorEmail===me)return;
+  if(reports.some(rep=>rep.postId===id&&rep.reporter===me))return toast("You already reported this note");
+  reportingPostId=id;
+  community();
+ }
+ if(t.dataset?.cancelReport){
+  reportingPostId=null;
+  community();
+ }
+ if(t.dataset?.submitReport){
+  if(!me)return auth("in");
+  const id=Number(t.dataset.submitReport);
+  const p=posts.find(x=>x.id===id);
+  if(!p||p.authorEmail===me)return;
+  if(reports.some(rep=>rep.postId===id&&rep.reporter===me)){
+   reportingPostId=null;
+   community();
+   return toast("You already reported this note");
+  }
+  const reason=$(`report-reason-${id}`)?.value||"Spam or promotional";
+  saveReports([...reports,{id:Date.now(),postId:id,reporter:me,reason,ts:Date.now()}]);
+  reportingPostId=null;
+  community();
+  toast("Report submitted");
+ }
+ if(t.dataset?.edit){
+  const p=posts.find(x=>x.id==t.dataset.edit);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
+  editingPostId=p.id;
+  community();
+ }
+ if(t.dataset?.cancelEdit){
+  editingPostId=null;
+  community();
+ }
+ if(t.dataset?.saveEdit){
+  const id=Number(t.dataset.saveEdit);
+  const p=posts.find(x=>x.id===id);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can edit this note");
+  const nextPlace=$(`edit-r-${id}`)?.value;
+  const nextDish=$(`edit-d-${id}`)?.value.trim();
+  const nextText=$(`edit-t-${id}`)?.value.trim();
+  if(!nextDish||!nextText)return toast("Add a dish and a short reason");
+  p.r=nextPlace;
+  p.d=nextDish;
+  p.t=nextText;
+  editingPostId=null;
+  savePosts(posts);
+  community();
+  toast("Note updated");
+ }
+ if(t.dataset?.del){
+  const id=Number(t.dataset.del);
+  const p=posts.find(x=>x.id===id);
+  if(!p||!me||p.authorEmail!==me)return toast("Only the author can delete this note");
+  posts=posts.filter(x=>x.id!==id);
+  if(editingPostId===id)editingPostId=null;
+  savePosts(posts);
+  community();
+  toast("Note deleted");
+ }
+});
 
 /* settings */
 function settings(){const u=U(),v=$("v-settings");if(!u){v.innerHTML=`<div class="settings-page"><header class="settings-heading"><span class="settings-kicker">YOUR NOMO ACCOUNT</span><h1>Make yourself<br><em>at home.</em></h1><p>Sign in to review and update the details on your food passport.</p><button class="btn" onclick="auth('in')">Log in <span aria-hidden="true">→</span></button></header></div>`;return}
