@@ -64,9 +64,14 @@ test.describe("Saved Restaurants & Personal Collections", () => {
       },
     });
 
+    const compare = page.getByRole("checkbox", { name: "Compare Nonna Fornace" });
+    await compare.check();
+
     const firstSaveBtn = page.locator('[data-save-id="0"]');
     await firstSaveBtn.click();
     await expect(firstSaveBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(compare).toBeChecked();
+    await expect(page.getByRole("table", { name: "Restaurant comparison" })).toContainText("Nonna Fornace");
 
     await page.reload();
     await expect(page.locator('[data-save-id="0"]')).toHaveAttribute("aria-pressed", "true");
