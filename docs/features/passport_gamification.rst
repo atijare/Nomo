@@ -90,3 +90,22 @@ User progression is measured across 6 distinct ranks:
      - The pinnacle rank—a verified culinary traveler.
 
 The page includes a visual progress bar and milestone roadmap indicating how many additional stamps are needed to reach the next rank.
+
+Exploration Progress and Stamp History
+--------------------------------------
+
+The exploration dashboard shows earned stamps out of the existing 25-stamp
+capacity, distinct restaurants out of the current catalog, and distinct cuisines
+out of the catalog's cuisine categories. Repeat orders count toward stamps but
+not toward distinct restaurant or cuisine totals. The cuisine checklist marks
+categories represented by earned stamps.
+
+Stamp history lists each earned stamp newest first, using its timestamp or
+legacy date. Undated records appear last; ties use reverse insertion order.
+The dashboard is read-only and does not change the checkout or rank rules.
+Because checkout stops awarding stamps at 25, this is a history of earned
+stamps, not a complete order history. No new storage keys are required.
+
+Run the calculation tests with ``node --test unit-tests/passport-progress.test.js``.
+Run the browser regression with ``npx playwright test tests/passport-progress.spec.js``
+after installing the project's dependencies and Playwright browser.
